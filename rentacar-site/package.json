@@ -1,0 +1,14 @@
+{
+  "name": "vellora-rentacar-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vellora Rent A Car: web sitesi, SQLite veritabanı ve yapay zeka asistanı",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "admin": "node --no-warnings admin-portal.js",
+    "test": "node --test --no-warnings test/store.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

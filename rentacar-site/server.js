@@ -1,0 +1,297 @@
+/*
+ * Vellora Rent A Car - sunucu (ek bağımlılık gerektirmez, Node 22.5+)
+ *  - Statik site dosyalarını sunar
+ *  - REST API (SQLite): filo, müsaitlik, fiyat teklifi, rezervasyon, iptal, destek mesajı
+ *  - /api/chat: Gemini API'sine güvenli proxy (API anahtarı sadece .env'de kalır)
+ *  - /admin.html + /api/admin/*: yalnızca bu bilgisayardan (localhost) erişilebilir
+ *
+ * Çalıştırma:  node server.js   ->  http://localhost:3000
+ */
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT = __dirname;
+
+/* ---- .env okuyucu (dotenv gerektirmez) ---- */
+(function loadEnv() {
+  const file = path.join(ROOT, '.env');
+  if (!fs.existsSync(file)) return;
+  fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line) => {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  });
+})();
+
+const store = require('./store');
+const { ApiError } = store;
+
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
+const API_KEY = process.env.GEMINI_API_KEY || '';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.ADMIN_PASS || 'vellora2025';
+const SESSION_TTL = 8 * 3600 * 1000;
+const sessions = new Map(); // token -> { user, exp }
+
+const sha256 = (s) => crypto.createHash('sha256').update(String(s || '')).digest();
+const safeEq = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
+
+function parseCookie(req, name) {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return '';
+}
+
+function currentAdmin(req) {
+  const tok = parseCookie(req, 'vellora_admin');
+  if (!tok) return null;
+  const s = sessions.get(tok);
+  if (!s || s.exp < Date.now()) { sessions.delete(tok); return null; }
+  return { token: tok, user: s.user };
+}
+
+function systemPrompt() {
+  const k = store.chatKnowledge();
+  return `Sen "Vella", Vellora Rent A Car'ın Türkçe konuşan yapay zeka asistanısın.
+Kısa, samimi ve net cevap ver (en fazla 4-5 cümle). Emoji kullanımı az olsun.
+Sadece araç kiralama, Vellora hizmetleri, fiyatlar ve rezervasyonla ilgili sorulara cevap ver. Alakasız konularda nazikçe konuya yönlendir.
+Bilmediğin bir bilgiyi uydurma; "Destek hattımız 0850 000 00 00" de. Belirli tarihte müsaitlik sorulursa, sayfadaki rezervasyon formunda tarih seçildiğinde müsaitliğin anında görüneceğini söyle.
+
+FİLO (günlük fiyatlar):
+${k.cats}
+
+EKSTRALAR: ${k.ex}.
+KAMPANYALAR: Cumartesi/Pazar başlayan kiralamalarda %15 indirim. Yeni müşteriye ilk rezervasyonda ek sürücü ücretsiz (telefon numarasına göre otomatik uygulanır).
+TESLİM NOKTALARI: ${k.locs}. Araç alındığı noktaya iade edilir.
+KOŞULLAR: Minimum yaş 21, en az 2 yıllık ehliyet, kimlik ve kredi kartı gerekli. Alış saati 10:00; alıştan ${store.FREE_CANCEL_HOURS} saat öncesine kadar ücretsiz iptal (sayfadan veya "Rezervasyonum" simgesinden kodla iptal edilir). Kasko ve 7/24 yol yardımı dahil.
+
+Kullanıcıya bir araç öneriyorsan cevabın EN SONUNA tam olarak şu etiketi ekle: [[SEC:Araç Adı]]
+(Araç Adı yukarıdaki listedeki adlardan biri olmalı, örn. [[SEC:Premium SUV]]).
+Bu bir okul projesi prototipidir; fiyatlar örnektir.`;
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon'
+};
+const PUBLIC_TOP = new Set(['index.html', 'admin.html', 'css', 'js', 'images']);
+
+/* ---- Basit hız sınırı: IP + kova başına dakikada N istek ---- */
+const hits = new Map();
+function limited(ip, bucket, max) {
+  const key = bucket + '|' + ip;
+  const now = Date.now();
+  const arr = (hits.get(key) || []).filter((t) => now - t < 60000);
+  arr.push(now);
+  hits.set(key, arr);
+  return arr.length > max;
+}
+
+function sendJson(res, code, obj, extraHeaders) {
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extraHeaders || {}));
+  res.end(JSON.stringify(obj));
+}
+
+function readJson(req, limit = 20000) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (c) => {
+      data += c;
+      if (data.length > limit) { reject(new ApiError(413, 'İstek çok büyük.')); req.destroy(); }
+    });
+    req.on('end', () => {
+      if (!data) return resolve({});
+      try { resolve(JSON.parse(data)); } catch (e) { reject(new ApiError(400, 'Geçersiz istek.')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+
+/* ---------------- Sohbet (Gemini) ---------------- */
+async function handleChat(req, res) {
+  if (!API_KEY) return sendJson(res, 503, { error: 'no_key' });
+  const payload = await readJson(req);
+
+  const history = Array.isArray(payload.messages) ? payload.messages.slice(-10) : [];
+  const contents = history
+    .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'bot'))
+    .map((m) => ({ role: m.role === 'bot' ? 'model' : 'user', parts: [{ text: m.text.slice(0, 600) }] }));
+  if (!contents.length || contents[contents.length - 1].role !== 'user') throw new ApiError(400, 'Mesaj boş.');
+  while (contents.length && contents[0].role !== 'user') contents.shift();
+
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt() }] },
+        contents,
+        generationConfig: { temperature: 0.6, maxOutputTokens: 1024 }
+      })
+    });
+    if (!r.ok) {
+      console.error('Gemini hata:', r.status, (await r.text()).slice(0, 300));
+      return sendJson(res, 502, { error: 'ai_unavailable' });
+    }
+    const data = await r.json();
+    const reply = (data.candidates && data.candidates[0] && data.candidates[0].content &&
+      data.candidates[0].content.parts || []).map((p) => p.text || '').join('').trim();
+    if (!reply) return sendJson(res, 502, { error: 'empty' });
+    sendJson(res, 200, { reply });
+  } catch (e) {
+    console.error('Gemini isteği başarısız:', e.message);
+    sendJson(res, 502, { error: 'ai_unavailable' });
+  }
+}
+
+/* ---------------- API yönlendirme ---------------- */
+async function handleApi(req, res, url) {
+  const p = url.pathname;
+  const ip = req.socket.remoteAddress || 'x';
+  const m = req.method;
+
+  if (m === 'GET' && p === '/api/status') return sendJson(res, 200, { ai: !!API_KEY });
+  if (m === 'GET' && p === '/api/bootstrap') return sendJson(res, 200, store.bootstrap());
+  if (m === 'GET' && p === '/api/availability') {
+    return sendJson(res, 200, store.availability({
+      location: url.searchParams.get('location'), pickup: url.searchParams.get('pickup'), dropoff: url.searchParams.get('dropoff')
+    }));
+  }
+
+  /* Yönetim: yalnızca localhost + yönetici girişi */
+  if (p.startsWith('/api/admin/')) {
+    if (!isLocal(req)) throw new ApiError(403, 'Yönetim paneline sadece bu bilgisayardan erişilebilir.');
+    if (m === 'GET' && p === '/api/admin/me') {
+      const a = currentAdmin(req);
+      const siteUrl = process.env.SITE_URL || '';
+      if (!a) return sendJson(res, 401, { authenticated: false, siteUrl, error: 'Yönetici girişi gerekli.' });
+      return sendJson(res, 200, { authenticated: true, user: a.user, siteUrl });
+    }
+    if (m === 'POST' && p === '/api/admin/login') {
+      if (limited(ip, 'admin_login', 10)) throw new ApiError(429, 'Çok fazla giriş denemesi, lütfen 1 dakika bekleyin.');
+      const body = await readJson(req);
+      if (!safeEq(body.username, ADMIN_USER) || !safeEq(body.password, ADMIN_PASS)) {
+        throw new ApiError(401, 'Kullanıcı adı veya şifre hatalı.');
+      }
+      const token = crypto.randomBytes(32).toString('hex');
+      sessions.set(token, { user: ADMIN_USER, exp: Date.now() + SESSION_TTL });
+      return sendJson(res, 200, { ok: true, user: ADMIN_USER }, {
+        'Set-Cookie': `vellora_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(SESSION_TTL / 1000)}`
+      });
+    }
+    if (m === 'POST' && p === '/api/admin/logout') {
+      const a = currentAdmin(req);
+      if (a) sessions.delete(a.token);
+      return sendJson(res, 200, { ok: true }, {
+        'Set-Cookie': 'vellora_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
+      });
+    }
+
+    if (!currentAdmin(req)) throw new ApiError(401, 'Bu işlem için yönetici girişi yapmalısınız.');
+    if (m === 'GET' && p === '/api/admin/overview') return sendJson(res, 200, store.adminOverview());
+    let mm;
+    if (m === 'POST' && p === '/api/admin/vehicles') {
+      return sendJson(res, 201, store.addVehicle(await readJson(req, 8 * 1024 * 1024)));
+    }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/vehicles\/(\d+)\/status$/))) {
+      return sendJson(res, 200, store.setVehicleStatus(mm[1], (await readJson(req)).status));
+    }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/categories\/(\d+)\/price$/))) {
+      return sendJson(res, 200, store.updateCategoryPrice(mm[1], (await readJson(req)).daily_price));
+    }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/messages\/(\d+)\/delete$/))) {
+      return sendJson(res, 200, store.deleteMessage(mm[1]));
+    }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/reservations\/([A-Za-z0-9-]+)\/cancel$/))) {
+      return sendJson(res, 200, store.cancel({ code: mm[1] }, true));
+    }
+    throw new ApiError(404, 'Bulunamadı.');
+  }
+
+  if (m === 'POST') {
+    if (limited(ip, p === '/api/chat' ? 'chat' : 'write', p === '/api/chat' ? 20 : 40)) {
+      throw new ApiError(429, 'Çok fazla istek, lütfen biraz bekleyin.');
+    }
+    if (p === '/api/chat') return handleChat(req, res);
+    const body = await readJson(req);
+    if (p === '/api/quote') return sendJson(res, 200, store.quote(body));
+    if (p === '/api/reservations') return sendJson(res, 201, store.createReservation(body));
+    if (p === '/api/reservations/lookup') return sendJson(res, 200, store.lookup(body));
+    if (p === '/api/reservations/mine') return sendJson(res, 200, store.mine(body.items));
+    if (p === '/api/messages') return sendJson(res, 201, store.addMessage(body));
+    const mm = p.match(/^\/api\/reservations\/([A-Za-z0-9-]+)\/cancel$/);
+    if (mm) return sendJson(res, 200, store.cancel({ code: mm[1], phone: body.phone }, false));
+  }
+  throw new ApiError(404, 'Bulunamadı.');
+}
+
+function serveStatic(req, res, url, adminOnly) {
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end(); }
+  if (adminOnly) {
+    if (rel === '/' || rel === '/admin' || rel === '/admin/') rel = '/admin.html';
+    if (rel === '/index.html') { res.writeHead(404); return res.end('Bulunamadı'); }
+  } else {
+    if (rel === '/') rel = '/index.html';
+    if (rel === '/admin' || rel === '/admin/') rel = '/admin.html';
+  }
+  const file = path.normalize(path.join(ROOT, rel));
+  const top = path.relative(ROOT, file).split(path.sep)[0];
+  if (!file.startsWith(ROOT + path.sep) || !PUBLIC_TOP.has(top)) {
+    res.writeHead(404); return res.end('Bulunamadı');
+  }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404); return res.end('Bulunamadı'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+}
+
+function startServer(opts) {
+  opts = opts || {};
+  const adminOnly = Boolean(opts.adminOnly);
+  const port = Number(opts.port) || PORT;
+  const host = opts.host || HOST;
+
+  return http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) {
+      if (adminOnly && !url.pathname.startsWith('/api/admin/')) {
+        return sendJson(res, 404, { error: 'Bulunamadı.' });
+      }
+      handleApi(req, res, url).catch((e) => {
+        if (e instanceof ApiError) return sendJson(res, e.status, { error: e.message });
+        console.error(e);
+        sendJson(res, 500, { error: 'Beklenmeyen bir hata oluştu.' });
+      });
+      return;
+    }
+    if (req.method === 'GET') return serveStatic(req, res, url, adminOnly);
+    res.writeHead(405); res.end();
+  }).listen(port, host, () => {
+    if (adminOnly) {
+      console.log(`Vellora Admin Paneli (ayrı port): http://localhost:${port}`);
+    } else {
+      console.log(`Vellora Müşteri Sitesi: http://localhost:${port}`);
+      console.log(`Vellora Admin Paneli  : http://localhost:${port}/admin`);
+      console.log(API_KEY ? `Yapay zeka: Gemini (${MODEL})` : 'Yapay zeka anahtarı yok (.env) - yerleşik yedek asistan kullanılacak.');
+    }
+  });
+}
+
+if (require.main === module) startServer();
+
+module.exports = { startServer };

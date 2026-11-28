@@ -1,0 +1,27 @@
+# Gizli anahtarlar ve yerel ayarlar (ASLA repoya yüklenmez)
+.env
+*.env
+!.env.example
+
+# Veritabanı dosyaları (ilk çalıştırmada otomatik oluşturulur)
+*.db
+*.db-wal
+*.db-shm
+rentacar-site/data/
+data/
+
+# .NET / Visual Studio / DevExpress derleme çıktıları
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+
+# Node & işletim sistemi geçici dosyaları
+node_modules/
+.DS_Store
+Thumbs.db
+_work/
+Donem_Projesi_Foyu.txt

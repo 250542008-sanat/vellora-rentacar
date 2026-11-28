@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vellora Rent A Car | Premium Araç Kiralama</title>
+  <meta name="description" content="Vellora ile ekonomik, SUV, elektrikli ve lüks araçları dakikalar içinde kiralayın. Anlık müsaitlik, şeffaf fiyat, 7/24 destek, ücretsiz iptal.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/chatbot.css">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%232dd4bf'/%3E%3Cpath d='M5 14l1.5-4.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 14v3h-2v-1H7v1H5z' fill='%23080808'/%3E%3C/svg%3E">
+</head>
+
+<body>
+  <!-- Navigasyon -->
+  <nav id="navbar">
+    <ul class="navlinks">
+      <li class="logo">
+        <a id="logo-link" title="Ana sayfa" href="#top" aria-label="Vellora ana sayfa">
+          <svg class="logo-car" xmlns="http://www.w3.org/2000/svg" height="22" viewBox="0 0 24 24" fill="#2dd4bf" aria-hidden="true">
+            <path d="M5 14l1.5-4.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 14a2 2 0 0 1 1 1.7V19a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1h-11v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3.3A2 2 0 0 1 5 14zm2.2-4-1 3h11.6l-1-3zM7 15.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" />
+          </svg>
+          <span class="logo-text" data-text="Vellora">Vellora</span>
+          <svg class="logo-bolt" xmlns="http://www.w3.org/2000/svg" width="14" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M13 2L4.5 13.5h6L9.5 22 19.5 10.5h-6L13 2z"/>
+          </svg>
+        </a>
+      </li>
+      <li><a id="nav-fleet" class="navlink" href="#katalog">Filo</a></li>
+      <li><a id="nav-economy" class="navlink" href="#ekonomik">Ekonomik</a></li>
+      <li><a id="nav-suv" class="navlink" href="#suv">SUV</a></li>
+      <li><a id="nav-electric" class="navlink" href="#elektrikli">Elektrikli</a></li>
+      <li><a id="nav-luxury" class="navlink" href="#luks">Lüks</a></li>
+      <li><a id="nav-campaigns" class="navlink" href="#kampanyalar">Kampanyalar</a></li>
+      <li><a id="nav-booking" class="navlink" href="#rezervasyon">Rezervasyon</a></li>
+      <li><a id="nav-support" class="navlink" href="#iletisim">Destek</a></li>
+      <div class="responsivediv">
+        <li><button id="nav-search" class="navicon icon-btn" type="button" title="Araç ara" aria-label="Araç ara">
+            <svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#d3d3d3" d="M3.624,15a8.03,8.03,0,0,0,10.619.659l5.318,5.318a1,1,0,0,0,1.414-1.414l-5.318-5.318A8.04,8.04,0,0,0,3.624,3.624,8.042,8.042,0,0,0,3.624,15Zm1.414-9.96a6.043,6.043,0,1,1-1.77,4.274A6,6,0,0,1,5.038,5.038Z" />
+            </svg></button></li>
+        <li><button id="nav-account" class="navicon icon-btn" type="button" title="Rezervasyonum" aria-label="Rezervasyonumu sorgula">
+            <svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 24 24" fill="#d3d3d3" aria-hidden="true">
+              <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z" />
+            </svg></button></li>
+        <li class="respnavbar navicon">
+          <button id="menu-toggle" class="menu-btn" aria-label="Menüyü aç/kapat" aria-expanded="false">
+            <svg fill="#d3d3d3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20" aria-hidden="true">
+              <rect width="18" height="2" x="3" y="6" rx=".95"></rect>
+              <rect width="18" height="2" x="3" y="11" rx=".95"></rect>
+              <rect width="18" height="2" x="3" y="16" rx=".95"></rect>
+            </svg>
+          </button>
+        </li>
+      </div>
+    </ul>
+  </nav>
+
+  <main id="top">
+    <!-- Sunucu bağlantı uyarısı -->
+    <div id="offline-banner" class="offline-banner" role="alert" hidden>
+      Sunucuya ulaşılamıyor. Siteyi çalıştırmak için klasörde <code>node server.js</code> komutunu kullanın ve
+      <code>http://localhost:3000</code> adresini açın.
+    </div>
+
+    <!-- Bilgi çubuğu -->
+    <div class="infobar">
+      <span class="infobartext">Hafta sonu başlayan kiralamalarda %15 indirim. İlk rezervasyonda ek sürücü ücretsiz.
+        <a id="infobar-link" href="#rezervasyon">Hemen rezervasyon yap &gt;</a></span>
+    </div>
+
+    <!-- Hero 1 - Sedan -->
+    <section id="filo" class="mainpage1 hero">
+      <div class="sky-live" aria-hidden="true">
+        <span class="sky-ambient"></span>
+        <span class="sky-cloud c1"></span>
+        <span class="sky-cloud c2"></span>
+      </div>
+      <div class="sea-waves" aria-hidden="true">
+        <span class="wave w1"></span>
+        <span class="wave w2"></span>
+        <span class="wave w3"></span>
+        <span class="sea-glint"></span>
+      </div>
+      <div class="mp-text">
+        <span class="eyebrow">Yeni sezon filosu</span>
+        <h1 class="mp1-title1">Vellora Prestige</h1>
+        <span class="mp1-title2">Yolun tadını çıkarın.</span>
+        <div class="mainpagelink">
+          <a id="hero1-more" href="#" data-detail="sedan">Detaylar &gt;</a>
+          <a id="hero1-book" href="#rezervasyon" data-book="sedan">Kirala &gt;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hero 2 - SUV -->
+    <section id="suv" class="mainpage2 hero">
+      <div class="mp-text">
+        <h2 class="mp2-title1">SUV</h2>
+        <span class="mp2-desc">Her yola, her yüke hazır.</span>
+        <span class="mp2-desc">Günlük <b data-price="suv">…</b>'den başlayan fiyatlarla.</span>
+        <div class="mainpagelink">
+          <a id="hero2-more" href="#" data-detail="suv">Detaylar &gt;</a>
+          <a id="hero2-book" href="#rezervasyon" data-book="suv">Kirala &gt;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hero 3 - Elektrikli -->
+    <section id="elektrikli" class="mainpage3 hero">
+      <div class="mp-text">
+        <span class="eyebrow eyebrow-green">Sıfır emisyon</span>
+        <h2 class="mp3-title">Elektrikli</h2>
+        <span class="mp3desc">Sessiz. Güçlü. Geleceğin yolculuğu.</span>
+        <div class="mainpagelink">
+          <a id="hero3-more" href="#" data-detail="elektrikli">Detaylar &gt;</a>
+          <a id="hero3-book" href="#rezervasyon" data-book="elektrikli">Kirala &gt;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Promo grid -->
+    <section id="kampanyalar" class="mainpage4">
+      <article id="ekonomik" class="promo promo1 grid-item">
+        <div class="mp-default-text">
+          <h3 class="promo-title">Ekonomik</h3>
+          <span>Şehir içi için akıllı seçim. Günlük <b data-price="ekonomik">…</b>'den.</span>
+          <div class="mainpagelink">
+            <a id="promo1-more" href="#" data-detail="ekonomik">Detaylar &gt;</a>
+            <a id="promo1-book" href="#rezervasyon" data-book="ekonomik">Kirala &gt;</a>
+          </div>
+        </div>
+      </article>
+
+      <article id="luks" class="promo promo2 grid-item">
+        <div class="mp-default-text">
+          <h3 class="promo-title">Lüks &amp; Cabrio</h3>
+          <span>Özel günler için unutulmaz bir deneyim.</span>
+          <div class="mainpagelink">
+            <a id="promo2-more" href="#" data-detail="luks">Detaylar &gt;</a>
+            <a id="promo2-book" href="#rezervasyon" data-book="luks">Kirala &gt;</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="promo promo3 grid-item">
+        <div class="mp-default-text">
+          <h3 class="promo-title">Adrese teslimat</h3>
+          <span>Aracınız istediğiniz adrese gelsin. Tek sefer <b data-extra-price="delivery">…</b>.</span>
+          <div class="mainpagelink"><a id="promo3-more" href="#" data-info="delivery">Nasıl çalışır &gt;</a></div>
+        </div>
+      </article>
+
+      <article class="promo promo4 grid-item">
+        <div class="mp-default-text">
+          <h3 class="promo-title">7/24 Yol yardımı</h3>
+          <span>Kasko ve yol yardımı tüm kiralamalara dahil.</span>
+          <div class="mainpagelink"><a id="promo4-more" href="#" data-info="roadside">Daha fazla bilgi &gt;</a></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Filo kataloğu (veritabanından) -->
+    <section id="katalog" class="catalog">
+      <h2 class="section-title">Filomuz</h2>
+      <p class="section-sub">Her sınıftan farklı modeller. Beğendiğiniz aracı seçin, rezervasyona tek tıkla geçin.</p>
+      <div id="catalog-tabs" class="tabs" role="tablist" aria-label="Araç sınıfları"></div>
+      <div id="catalog-grid" class="catalog-grid"></div>
+    </section>
+
+    <!-- Özellikler (değerler veritabanından) -->
+    <section id="filo-detay" class="features">
+      <h2 class="section-title">Neden Vellora?</h2>
+      <div class="feature-grid">
+        <div class="feature">
+          <span class="feature-num" data-stat="vehicles">0</span><span class="feature-plus"></span>
+          <p>Araçlık modern filo</p>
+        </div>
+        <div class="feature">
+          <span class="feature-num" data-stat="locations">0</span><span class="feature-plus"></span>
+          <p>Teslim noktası</p>
+        </div>
+        <div class="feature">
+          <span class="feature-num" data-stat="categories">0</span><span class="feature-plus"></span>
+          <p>Farklı araç sınıfı</p>
+        </div>
+        <div class="feature">
+          <span class="feature-num" data-count="24">0</span><span class="feature-plus">/7</span>
+          <p>Yol yardımı ve destek</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rezervasyon formu -->
+    <section id="rezervasyon" class="booking">
+      <h2 class="section-title">Aracını seç, yola çık.</h2>
+      <p class="section-sub">Müsaitlik ve fiyat anında hesaplanır. Alıştan 24 saat öncesine kadar ücretsiz iptal.</p>
+      <form id="booking-form" class="booking-form" novalidate>
+        <div class="field">
+          <label for="fullname">Ad Soyad</label>
+          <input id="fullname" name="fullname" type="text" placeholder="Ayşe Yılmaz" autocomplete="name" required>
+          <small class="error" data-for="fullname"></small>
+        </div>
+        <div class="field">
+          <label for="phone">Telefon</label>
+          <input id="phone" name="phone" type="tel" placeholder="05xx xxx xx xx" autocomplete="tel" required>
+          <small class="error" data-for="phone"></small>
+        </div>
+        <div class="field">
+          <label for="email">E-posta <em class="opt">(isteğe bağlı)</em></label>
+          <input id="email" name="email" type="email" placeholder="ornek@mail.com" autocomplete="email">
+          <small class="error" data-for="email"></small>
+        </div>
+        <div class="field">
+          <label for="location">Teslim noktası</label>
+          <select id="location" name="location" required>
+            <option value="">Seçiniz</option>
+          </select>
+          <small class="error" data-for="location"></small>
+        </div>
+        <div class="field">
+          <label for="pickup">Alış tarihi <em class="opt">(saat 10:00)</em></label>
+          <input id="pickup" name="pickup" type="date" required>
+          <small class="error" data-for="pickup"></small>
+        </div>
+        <div class="field">
+          <label for="dropoff">Teslim tarihi</label>
+          <input id="dropoff" name="dropoff" type="date" required>
+          <small class="error" data-for="dropoff"></small>
+        </div>
+        <div class="field">
+          <label for="car">Araç sınıfı</label>
+          <select id="car" name="car" required>
+            <option value="">Seçiniz</option>
+          </select>
+          <small class="error" data-for="car"></small>
+        </div>
+        <div class="field">
+          <label for="model">Model</label>
+          <select id="model" name="model" disabled>
+            <option value="">Önce araç sınıfı seçin</option>
+          </select>
+          <small class="error" data-for="model"></small>
+        </div>
+        <p id="avail-hint" class="hint hint-wide" aria-live="polite">Müsaitliği görmek için nokta ve tarihleri seçin.</p>
+        <div id="model-preview" class="model-preview" hidden></div>
+
+        <div id="extras" class="extras" aria-label="Ek hizmetler"></div>
+
+        <div id="address-field" class="field field-wide" hidden>
+          <label for="address">Teslimat adresi</label>
+          <input id="address" name="address" type="text" placeholder="Mahalle, cadde, bina no, ilçe / il" autocomplete="street-address">
+          <small class="error" data-for="address"></small>
+        </div>
+
+        <div class="summary" aria-live="polite">
+          <div><span>Süre</span><strong id="sum-days">–</strong></div>
+          <div><span>Günlük toplam</span><strong id="sum-daily">–</strong></div>
+          <div id="sum-discount-box" hidden><span>Hafta sonu indirimi (%15)</span><strong id="sum-discount">–</strong></div>
+          <div class="sum-total"><span>Toplam</span><strong id="sum-total">–</strong></div>
+          <p id="sum-note" class="sum-note"></p>
+        </div>
+
+        <button id="submit-booking" type="submit" class="btn-primary">Rezervasyonu tamamla</button>
+        <p id="form-msg" class="form-msg" role="status"></p>
+        <div id="booking-result" class="booking-result" hidden></div>
+      </form>
+    </section>
+
+    <!-- Rezervasyonlarım (veritabanından) -->
+    <section id="rezervasyonlarim" class="my-bookings" hidden>
+      <h2 class="section-title small">Rezervasyonlarım</h2>
+      <ul id="booking-list" class="booking-list"></ul>
+    </section>
+
+    <!-- Destek / iletişim -->
+    <section id="iletisim" class="support">
+      <h2 class="section-title">Size nasıl yardımcı olabiliriz?</h2>
+      <p class="section-sub">Mesajınız kayıt altına alınır, ekibimiz telefonla dönüş yapar.</p>
+      <div class="support-grid">
+        <form id="support-form" class="support-form" novalidate>
+          <div class="field">
+            <label for="s-name">Adınız</label>
+            <input id="s-name" name="name" type="text" placeholder="Adınız" autocomplete="name">
+            <small class="error" data-for="s-name"></small>
+          </div>
+          <div class="field">
+            <label for="s-phone">Telefon</label>
+            <input id="s-phone" name="phone" type="tel" placeholder="05xx xxx xx xx" autocomplete="tel">
+            <small class="error" data-for="s-phone"></small>
+          </div>
+          <div class="field">
+            <label for="s-message">Mesajınız</label>
+            <textarea id="s-message" name="message" rows="4" maxlength="1000" placeholder="Nasıl yardımcı olabiliriz?"></textarea>
+            <small class="error" data-for="s-message"></small>
+          </div>
+          <button id="support-submit" type="submit" class="btn-primary">Mesajı gönder</button>
+          <p id="support-msg" class="form-msg" role="status"></p>
+        </form>
+        <div class="support-info">
+          <h3>Doğrudan ulaşın</h3>
+          <p><a id="contact-phone" href="tel:08500000000">0850 000 00 00</a><br><span>7/24 yol yardımı ve rezervasyon desteği</span></p>
+          <p><a id="contact-mail" href="mailto:destek@vellora.example">destek@vellora.example</a><br><span>En geç 24 saat içinde yanıt</span></p>
+          <p><button id="support-lookup" type="button" class="btn-ghost">Rezervasyonumu sorgula</button></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer">
+    <div class="footer-inner">
+      <div class="footer-cols">
+        <div>
+          <h4>Vellora Rent A Car</h4>
+          <p>Premium araç kiralamada şeffaf fiyat ve kesintisiz destek.</p>
+        </div>
+        <div>
+          <h4>İletişim</h4>
+          <p><a id="footer-phone" href="tel:08500000000">0850 000 00 00</a><br><a id="footer-mail" href="mailto:destek@vellora.example">destek@vellora.example</a><br>7/24 yol yardımı</p>
+        </div>
+        <div>
+          <h4>Kurumsal</h4>
+          <p><a id="footer-about" href="#" data-info="about">Hakkımızda</a><br><a id="footer-terms" href="#" data-info="terms">Kiralama koşulları</a><br><a id="footer-privacy" href="#" data-info="privacy">Gizlilik</a></p>
+        </div>
+      </div>
+      <p class="footertext1">Bu site, Nesne Tabanlı Programlama dönem projesi kapsamında hazırlanmış bir tasarım
+        prototipidir. Gösterilen marka, fiyat ve iletişim bilgileri örnek amaçlıdır. Araç görselleri yapay zeka ve
+        açık lisanslı (Wikimedia Commons) kaynaklardan derlenmiştir. Sohbet asistanı yapay zeka (Gemini) ile
+        desteklenmektedir.</p>
+    </div>
+  </footer>
+
+  <!-- Ortak pencere (araç detayı, arama, sorgu, bilgi) -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button id="modal-close" class="modal-x" type="button" aria-label="Kapat">&times;</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/chatbot.js"></script>
+</body>
+
+</html>
