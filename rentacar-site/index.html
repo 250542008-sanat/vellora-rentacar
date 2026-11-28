@@ -31,14 +31,17 @@
           </svg>
         </a>
       </li>
+      <li><a id="nav-featured" class="navlink" href="#one-cikanlar">Öne Çıkanlar</a></li>
       <li><a id="nav-fleet" class="navlink" href="#katalog">Filo</a></li>
       <li><a id="nav-economy" class="navlink" href="#ekonomik">Ekonomik</a></li>
       <li><a id="nav-suv" class="navlink" href="#suv">SUV</a></li>
       <li><a id="nav-electric" class="navlink" href="#elektrikli">Elektrikli</a></li>
       <li><a id="nav-luxury" class="navlink" href="#luks">Lüks</a></li>
       <li><a id="nav-campaigns" class="navlink" href="#kampanyalar">Kampanyalar</a></li>
+      <li><a id="nav-services" class="navlink" href="#hizmetler">Hizmetler</a></li>
       <li><a id="nav-booking" class="navlink" href="#rezervasyon">Rezervasyon</a></li>
       <li><a id="nav-support" class="navlink" href="#iletisim">Destek</a></li>
+      <li><a id="nav-faq" class="navlink" href="#sss">SSS</a></li>
       <div class="responsivediv">
         <li><button id="nav-search" class="navicon icon-btn" type="button" title="Araç ara" aria-label="Araç ara">
             <svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -76,17 +79,45 @@
 
     <!-- Hero 1 - Sedan -->
     <section id="filo" class="mainpage1 hero">
-      <div class="sky-live" aria-hidden="true">
-        <span class="sky-ambient"></span>
-        <span class="sky-cloud c1"></span>
-        <span class="sky-cloud c2"></span>
+      <div class="hero-stage" aria-hidden="true">
+        <div class="hero-parallax">
+          <div class="hero-world">
+            <div class="hero-photo"></div>
+
+            <!-- Akıcı GPU bulut katmanları -->
+            <div class="sky-live">
+              <span class="sky-ambient"></span>
+              <span class="sky-cloud c1"></span>
+              <span class="sky-cloud c2"></span>
+              <span class="sky-cloud c3"></span>
+            </div>
+
+            <!-- Akıcı GPU deniz dalgaları ve yakamoz -->
+            <div class="sea-waves">
+              <span class="sea-surface s1"></span>
+              <span class="sea-surface s2"></span>
+              <span class="shore-foam"></span>
+              <span class="sea-glint"></span>
+            </div>
+
+            <!-- Hafif far ve stop yansıması -->
+            <div class="car-lights">
+              <span class="headlight-beam"></span>
+              <span class="taillight-glow"></span>
+            </div>
+
+            <!-- Ufuk ve sahil yolu boyunca pürüzsüz süzülen sis -->
+            <div class="hero-fog">
+              <span class="fog-layer fog-horizon"></span>
+              <span class="fog-layer fog-ground f1"></span>
+              <span class="fog-layer fog-ground f2"></span>
+              <span class="hero-intro-mist"></span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="sea-waves" aria-hidden="true">
-        <span class="wave w1"></span>
-        <span class="wave w2"></span>
-        <span class="wave w3"></span>
-        <span class="sea-glint"></span>
-      </div>
+      <div class="hero-intro-dim" aria-hidden="true"></div>
+
       <div class="mp-text">
         <span class="eyebrow">Yeni sezon filosu</span>
         <h1 class="mp1-title1">Vellora Prestige</h1>
@@ -95,6 +126,44 @@
           <a id="hero1-more" href="#" data-detail="sedan">Detaylar &gt;</a>
           <a id="hero1-book" href="#rezervasyon" data-book="sedan">Kirala &gt;</a>
         </div>
+      </div>
+    </section>
+
+    <!-- 1) Öne Çıkanlar (Sürekli otomatik değişen vitrin) -->
+    <section id="one-cikanlar" class="featured-sec">
+      <div class="featured-head-badge"><span class="featured-live-dot"></span> Canlı Vitrin</div>
+      <h2 class="section-title">Öne Çıkan Araçlarımız</h2>
+      <p class="section-sub">Her sınıftan en çok tercih edilen Vellora modelleri otomatik olarak vitrinde yenilenir.</p>
+      <div id="featured-wrap" class="featured-wrap">
+        <article id="featured-card" class="featured-card" aria-live="polite">
+          <div class="featured-visual">
+            <img id="feat-img" src="images/hero-sedan.png" alt="Öne çıkan araç">
+            <span id="feat-badge" class="featured-tag-top">Öne Çıkan</span>
+            <span id="feat-counter" class="featured-counter">1 / 6</span>
+          </div>
+          <div class="featured-info">
+            <div class="featured-cat-row">
+              <span id="feat-cat" class="featured-cat">Prestige Sedan</span>
+              <span id="feat-plate"></span>
+            </div>
+            <h3 id="feat-title" class="featured-title">Vellora Prestige</h3>
+            <p id="feat-desc" class="featured-desc">Şehir içi ve uzun yol konforunu bir arada sunan seçkin filo modelleri.</p>
+            <div id="feat-specs" class="featured-specs"></div>
+            <div class="featured-price-box">
+              <div class="featured-price-main">
+                <strong id="feat-price">–</strong><small> / gün</small>
+              </div>
+              <span id="feat-weekend" class="featured-weekend-pill">Hafta sonu %15 indirim</span>
+            </div>
+            <div class="featured-actions">
+              <button id="feat-prev" class="featured-nav-btn" type="button" aria-label="Önceki araç">&lsaquo;</button>
+              <button id="feat-detail-btn" class="btn-ghost" type="button">Detayları İncele</button>
+              <button id="feat-book-btn" class="btn-primary" type="button">Hemen Kirala</button>
+              <button id="feat-next" class="featured-nav-btn" type="button" aria-label="Sonraki araç">&rsaquo;</button>
+            </div>
+          </div>
+        </article>
+        <div id="featured-strip" class="featured-strip" role="tablist" aria-label="Öne çıkan modeller"></div>
       </div>
     </section>
 
@@ -124,8 +193,8 @@
       </div>
     </section>
 
-    <!-- Promo grid -->
-    <section id="kampanyalar" class="mainpage4">
+    <!-- Sınıf & Hizmet vitrini -->
+    <section id="vitrini" class="mainpage4">
       <article id="ekonomik" class="promo promo1 grid-item">
         <div class="mp-default-text">
           <h3 class="promo-title">Ekonomik</h3>
@@ -171,6 +240,65 @@
       <p class="section-sub">Her sınıftan farklı modeller. Beğendiğiniz aracı seçin, rezervasyona tek tıkla geçin.</p>
       <div id="catalog-tabs" class="tabs" role="tablist" aria-label="Araç sınıfları"></div>
       <div id="catalog-grid" class="catalog-grid"></div>
+    </section>
+
+    <!-- 2) Kampanyalarımız (Premium Kiralama tarzı model bazlı görsel vitrin & kaydırıcı) -->
+    <section id="kampanyalar" class="campaigns-sec">
+      <div class="pk-header">
+        <div class="pk-header-left">
+          <span class="pk-eyebrow">Dönemsel &amp; Uzun Dönem Fırsatlar</span>
+          <h2 class="section-title">Kampanyalarımız</h2>
+          <p class="section-sub">Seçili Vellora modellerinde kısa ve uzun dönem kiralama ayrıcalıklarını keşfedin.</p>
+        </div>
+        <div class="pk-controls">
+          <div id="pk-tabs" class="pk-tabs" role="tablist" aria-label="Kampanya filtreleri"></div>
+          <div class="pk-arrows">
+            <button id="pk-prev" class="featured-nav-btn" type="button" aria-label="Önceki kampanyalar">&lsaquo;</button>
+            <button id="pk-next" class="featured-nav-btn" type="button" aria-label="Sonraki kampanyalar">&rsaquo;</button>
+          </div>
+        </div>
+      </div>
+      <div class="pk-track-wrap slider-shell">
+        <button id="pk-side-prev" class="slider-side-btn prev" type="button" aria-label="Önceki kampanya">&lsaquo;</button>
+        <div id="pk-viewport" class="slider-viewport">
+          <div id="pk-track" class="pk-track"></div>
+        </div>
+        <button id="pk-side-next" class="slider-side-btn next" type="button" aria-label="Sonraki kampanya">&rsaquo;</button>
+        <div id="pk-dots" class="slider-dots" aria-label="Kampanya sayfaları"></div>
+      </div>
+    </section>
+
+    <!-- 2B) Hizmetlerimiz & Araç Aksesuar / Ekipman Paketleri -->
+    <section id="hizmetler" class="services-sec">
+      <div class="pk-header">
+        <div class="pk-header-left">
+          <span class="pk-eyebrow">Ekipman &amp; Ayrıcalıklar</span>
+          <h2 class="section-title">Hizmetlerimiz &amp; Araç Aksesuarları</h2>
+          <p class="section-sub">Bagaj bisiklet taşıyıcısından tavan port bagaja, çocuk koltuğundan araç içi 5G Wi-Fi kitine kadar yolculuğunuzu kişiselleştirin.</p>
+        </div>
+        <div class="pk-controls">
+          <div id="srv-tabs" class="pk-tabs" role="tablist" aria-label="Hizmet kategorileri"></div>
+          <div class="pk-arrows">
+            <button id="srv-prev" class="featured-nav-btn" type="button" aria-label="Önceki hizmetler">&lsaquo;</button>
+            <button id="srv-next" class="featured-nav-btn" type="button" aria-label="Sonraki hizmetler">&rsaquo;</button>
+          </div>
+        </div>
+      </div>
+      <div class="srv-track-wrap slider-shell">
+        <button id="srv-side-prev" class="slider-side-btn prev" type="button" aria-label="Önceki hizmet">&lsaquo;</button>
+        <div id="srv-viewport" class="slider-viewport">
+          <div id="srv-track" class="srv-track"></div>
+        </div>
+        <button id="srv-side-next" class="slider-side-btn next" type="button" aria-label="Sonraki hizmet">&rsaquo;</button>
+        <div id="srv-dots" class="slider-dots" aria-label="Hizmet sayfaları"></div>
+      </div>
+      <div id="srv-bar" class="srv-bar" hidden>
+        <div class="srv-bar-info">
+          <strong id="srv-bar-title">Seçilen paketler</strong>
+          <span id="srv-bar-list"></span>
+        </div>
+        <button id="srv-go-book" type="button" class="btn-primary btn-sm">Rezervasyona Devam Et &gt;</button>
+      </div>
     </section>
 
     <!-- Özellikler (değerler veritabanından) -->
@@ -307,6 +435,105 @@
           <p><a id="contact-phone" href="tel:08500000000">0850 000 00 00</a><br><span>7/24 yol yardımı ve rezervasyon desteği</span></p>
           <p><a id="contact-mail" href="mailto:destek@vellora.example">destek@vellora.example</a><br><span>En geç 24 saat içinde yanıt</span></p>
           <p><button id="support-lookup" type="button" class="btn-ghost">Rezervasyonumu sorgula</button></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3) Merak Edilen Sorular (En Altta - SSS Akordeon) -->
+    <section id="sss" class="faq-sec">
+      <h2 class="section-title">Merak Edilen Sorular</h2>
+      <p class="section-sub">Araç kiralama süreci, kampanyalar, teslimat ve iptal koşulları hakkında en sık sorulanlar.</p>
+      <div class="faq-list">
+        <div class="faq-item open">
+          <button class="faq-q" type="button" aria-expanded="true">
+            <span>Araç kiralamak için yaş sınırı ve ehliyet süresi şartı nedir?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Vellora filosundan araç kiralayabilmek için sürücünün en az 21 yaşında olması ve minimum 2 yıllık geçerli sürücü belgesine sahip olması gerekmektedir. Araç teslimi sırasında kimlik belgesi ve sürücü adına kayıtlı kredi kartı ibraz edilir.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false">
+            <span>Hafta sonu %15 indirimi ve ücretsiz ek sürücü kampanyası nasıl uygulanır?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Herhangi bir kupon koduna gerek yoktur. Rezervasyon formunda alış gününü Cumartesi veya Pazar seçtiğinizde %15 hafta sonu indirimi otomatik düşülür. İlk kez kiralama yapan telefon numaralarında ise "Ek sürücü" seçeneği işaretlendiğinde ücret otomatik olarak 0 ₺ yansır.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false">
+            <span>Rezervasyonumu ücretsiz olarak nasıl iptal edebilirim?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Alış saatinden (10:00) en az 24 saat öncesine kadar tüm rezervasyonlarınızı kesintisiz ve ücretsiz iptal edebilirsiniz. Üst menüdeki kullanıcı simgesine tıklayıp rezervasyon kodunuzu (VL-XXXXXX) ve telefon numaranızı girmeniz yeterlidir.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false">
+            <span>Kasko, sigorta ve 7/24 yol yardımı günlük fiyata dahil mi?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Evet. Vellora'da gördüğünüz tüm günlük kiralama fiyatlarına standart kasko güvencesi ve Türkiye genelinde 7/24 yol yardımı dahildir. Lastik patlaması, akü bitmesi veya arıza durumlarında 0850 000 00 00 hattımızdan anında destek alabilirsiniz.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false">
+            <span>Aracı evime, otelime veya iş yerime teslim ediyor musunuz?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Evet. Rezervasyon formundaki ek hizmetler bölümünden "Adrese teslimat" seçeneğini işaretleyip açık adresinizi yazmanız yeterlidir. Tek seferlik teslimat ücretiyle aracınız alış günü saat 10:00'da kapınıza getirilir.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false">
+            <span>Seçtiğim modelin birebir aynısı mı teslim ediliyor?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Rezervasyon sırasında belirli bir model seçtiyseniz, seçtiğiniz teslim noktasında o modele ait müsait 23 VLR plakalı aracımız doğrudan sizin adınıza ayrılır. "Fark etmez" seçeneğini tercih ederseniz seçtiğiniz sınıftan müsait bir araç tahsis edilir.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" type="button" aria-expanded="false">
+            <span>Yapay zeka asistanı Vella bana hangi konularda yardımcı olur?</span>
+            <span class="faq-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-a-wrap">
+            <div class="faq-a">
+              <p>Sağ alt köşedeki Vella simgesine tıklayarak yolcu sayınıza, bavul ihtiyacınıza, yakıt tercihinize veya bütçenize en uygun aracı saniyeler içinde öğrenebilir; Vella'nın önerdiği aracı tek tıkla rezervasyon formuna aktarabilirsiniz.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-cta">
+        <p>Başka bir sorunuz mu var? <strong>Vella Yapay Zeka Asistanı</strong> anında yanıtlamaya hazır.</p>
+        <div class="faq-cta-btns">
+          <button id="faq-ask-vella" type="button" class="btn-primary btn-sm">Vella'ya Sor</button>
+          <a href="#iletisim" class="btn-ghost btn-sm">Destek Ekibine Yaz</a>
         </div>
       </div>
     </section>
