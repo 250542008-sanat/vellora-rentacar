@@ -7,8 +7,8 @@
 *.db
 *.db-wal
 *.db-shm
-rentacar-site/data/
-data/
+/rentacar-site/data/
+/data/
 
 # .NET / Visual Studio / DevExpress derleme çıktıları
 [Bb]in/
