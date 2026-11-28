@@ -10,7 +10,7 @@ const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vellora-')), 'test.
 process.env.DB_FILE = tmp;
 const store = require('../store');
 
-const iso = (d) => d.toISOString().slice(0, 10);
+const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function nextWeekday(offsetDays) { // Cumartesi/Pazar olmayan, gelecekte bir gün
   const d = new Date(); d.setDate(d.getDate() + offsetDays);
   while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1);
@@ -119,17 +119,18 @@ test('sorgu telefon + kod gerektirir; iptal müsaitliği geri açar', () => {
 });
 
 test('24 saatten az kala iptal edilemez', () => {
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
-  const r = store.createReservation(body({ location: 6, category: 'ekonomik', phone: '0533 777 66 55', pickup: iso(tomorrow), dropoff: iso(add(tomorrow, 2)) }));
+  const soon = new Date(); if (soon.getHours() >= 10) soon.setDate(soon.getDate() + 1);
+  const r = store.createReservation(body({ location: 6, category: 'ekonomik', phone: '0533 777 66 55', pickup: iso(soon), dropoff: iso(add(soon, 2)) }));
   assert.strictEqual(r.reservation.cancellable, false);
   assert.throws(() => store.cancel({ code: r.reservation.code, phone: '0533 777 66 55' }, false), /Ücretsiz iptal süresi/);
 });
 
-test('adrese teslimat için adres zorunlu; destek mesajı kaydedilir', () => {
+test('adrese teslimat için adres zorunlu; destek mesajı ve Vella sohbeti kaydedilir', () => {
   assert.throws(() => store.createReservation(body({ location: 2, extras: ['delivery'], phone: '0534 100 20 30' })), /adres/);
   assert.deepStrictEqual(store.addMessage({ name: 'Ali', phone: '0532 000 00 01', message: 'Merhaba, bilgi almak istiyorum' }), { ok: true });
+  assert.deepStrictEqual(store.addChatLog({ question: 'Elazığ Havalimanı SUV var mı?', reply: 'Evet, Premium SUV müsait.', mode: 'local' }), { ok: true });
   assert.throws(() => store.addMessage({ name: 'A', phone: '123', message: 'x' }));
-  assert.ok(store.adminOverview().messages.length >= 1);
+  assert.ok(store.adminOverview().messages.length >= 2);
 });
 
 test('yönetim özeti araç, müşteri, fiyat güncelleme ve yeni araç eklemeyi destekler', () => {
