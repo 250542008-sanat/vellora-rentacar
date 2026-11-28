@@ -62,6 +62,12 @@ erDiagram
 
 ## Çalıştırma Rehberi (UTM Windows + Visual Studio + DevExpress)
 
+### 0. Projeyi Klonlama
+```bash
+git clone https://github.com/250542008-sanat/vellora-rentacar.git
+cd vellora-rentacar
+```
+
 ### 1. Ortam Değişkenleri (Yapay Zeka & Yönetici Şifresi)
 1. Ana dizindeki `.env.example` dosyasını `.env` olarak kopyalayın:
    ```bash
