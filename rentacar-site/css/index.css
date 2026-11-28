@@ -90,7 +90,7 @@ nav.scrolled {
 }
 
 .logo {
-    margin-inline: 20px 25px;
+    margin-inline: 10px 14px;
 }
 
 .logo a {
@@ -203,7 +203,8 @@ nav.scrolled {
 }
 
 .navlink {
-    margin-inline: clamp(7px, 0.95vw, 13px);
+    margin-inline: clamp(4px, 0.6vw, 9px);
+    font-size: 12.5px;
     color: #d3d3d3;
     position: relative;
     padding: 4px 0;
@@ -234,7 +235,7 @@ nav.scrolled {
 }
 
 .navicon {
-    margin-left: 22px;
+    margin-left: 12px;
     display: flex;
 }
 
@@ -332,165 +333,345 @@ nav.scrolled {
     transform: translateX(3px);
 }
 
-/* Hero 1 - Sedan */
+/* Hero 1 - Sedan (60/120 FPS donanım hızlandırmalı bulut, deniz ve sis sahnesi) */
 
 .mainpage1 {
-    background-image: linear-gradient(180deg, rgba(5, 5, 5, .55) 0%, transparent 45%), url("../images/hero-sedan.png");
-    background-size: cover;
-    background-position: center 82%;
+    position: relative;
+    container-type: size;
+    background: #05070a;
     height: clamp(620px, 88vh, 820px);
     min-height: 0;
 }
 
 .mainpage1::before {
-    background: linear-gradient(180deg, transparent 70%, var(--bg) 100%);
-    z-index: 2;
+    background:
+        linear-gradient(180deg, rgba(4, 6, 9, 0.50) 0%, rgba(4, 6, 9, 0.12) 30%, transparent 52%, transparent 75%, var(--bg) 100%),
+        linear-gradient(90deg, rgba(7, 7, 9, 0.72) 0%, transparent 16%, transparent 84%, rgba(7, 7, 9, 0.72) 100%);
+    z-index: 3;
 }
 
-/* Giriş gökyüzü loş ve sakin üst ambiyans */
+.hero-intro-dim {
+    position: absolute;
+    inset: 0;
+    background: #040609;
+    pointer-events: none;
+    z-index: 4;
+    animation: heroIntroDim 1.6s ease-out forwards;
+    will-change: opacity;
+}
+
+.mainpage1 .mp-text {
+    z-index: 5;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+}
+
+/* 1:1 kare sahne alanı: her ekran boyutunda bulut, deniz ve aracı milimetrik hizalar */
+.hero-stage {
+    position: absolute;
+    left: 50%;
+    top: 82%;
+    width: max(100%, 820px);
+    aspect-ratio: 1 / 1;
+    width: max(100cqw, 100cqh);
+    height: max(100cqw, 100cqh);
+    transform: translate(-50%, -82%);
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+}
+
+.hero-parallax {
+    position: absolute;
+    inset: 0;
+    transform: translate3d(var(--hx, 0px), var(--hy, 0px), 0);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.hero-world {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 66%;
+    transform: scale(1.028);
+    animation: heroCameraIntro 2.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform;
+}
+
+.hero-photo {
+    position: absolute;
+    inset: 0;
+    background: url("../images/hero-sedan.png") center / 100% 100% no-repeat;
+}
+
+/* ===== 1) Gökyüzü ve pürüzsüz akan bulutlar (yalnızca GPU translate3d) ===== */
 .sky-live {
     position: absolute;
-    inset: 0 0 64% 0;
-    z-index: 1;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 51.5%;
+    z-index: 2;
     pointer-events: none;
     overflow: hidden;
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
 }
 
 .sky-ambient {
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(ellipse 68% 72% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 72%),
-        radial-gradient(ellipse 46% 58% at 50% 0%, rgba(45, 212, 191, 0.11), transparent 70%);
-    animation: skyBreathe 9s ease-in-out infinite alternate;
+        radial-gradient(ellipse 50% 36% at 74% 78%, rgba(186, 230, 253, 0.22), transparent 72%),
+        radial-gradient(ellipse 65% 58% at 52% 20%, rgba(56, 189, 248, 0.14), transparent 72%);
+    animation: skyBreathe 6.5s ease-in-out infinite alternate;
+    will-change: opacity;
 }
 
 .sky-cloud {
     position: absolute;
-    top: -14%;
-    left: -30%;
-    width: 160%;
-    height: 115%;
-    background-repeat: no-repeat;
-    mix-blend-mode: screen;
+    left: 0;
+    width: 200%;
+    background-repeat: repeat-x;
+    background-size: 50% 100%;
     will-change: transform;
+    backface-visibility: hidden;
 }
 
 .sky-cloud.c1 {
-    background-image:
-        radial-gradient(ellipse 32% 34% at 24% 38%, rgba(148, 163, 184, 0.09), transparent 72%),
-        radial-gradient(ellipse 40% 34% at 62% 30%, rgba(125, 211, 252, 0.08), transparent 70%);
-    animation: skyDriftA 30s ease-in-out infinite alternate;
+    top: 0;
+    height: 94%;
+    opacity: 0.72;
+    background-image: var(--cloud-tex-1, radial-gradient(ellipse 26% 36% at 24% 44%, rgba(186, 230, 253, 0.18), transparent 72%), radial-gradient(ellipse 30% 38% at 74% 40%, rgba(148, 163, 184, 0.16), transparent 72%));
+    animation: cloudFlowRight 30s linear infinite;
 }
 
 .sky-cloud.c2 {
-    background-image:
-        radial-gradient(ellipse 36% 30% at 34% 48%, rgba(203, 213, 225, 0.07), transparent 68%),
-        radial-gradient(ellipse 30% 28% at 74% 28%, rgba(45, 212, 191, 0.07), transparent 70%);
-    animation: skyDriftB 38s ease-in-out infinite alternate;
+    top: 10%;
+    height: 86%;
+    opacity: 0.58;
+    background-image: var(--cloud-tex-2, radial-gradient(ellipse 22% 32% at 38% 52%, rgba(224, 242, 254, 0.16), transparent 70%), radial-gradient(ellipse 24% 30% at 86% 46%, rgba(125, 211, 252, 0.14), transparent 70%));
+    animation: cloudFlowRight 18s linear infinite;
 }
 
-/* Deniz yüzeyinde (yalnızca su alanı, aracın üzerinde değil) hafif dalgalar */
+.sky-cloud.c3 {
+    top: 42%;
+    height: 58%;
+    opacity: 0.48;
+    background-image: var(--cloud-tex-1, radial-gradient(ellipse 28% 36% at 58% 52%, rgba(226, 232, 240, 0.15), transparent 72%));
+    animation: cloudFlowLeft 24s linear infinite;
+}
+
+/* ===== 2) Keskin köşesiz, yumuşak geçişli canlı deniz yüzeyi ===== */
 .sea-waves {
     position: absolute;
-    left: 36%;
+    left: 26%;
     right: 0;
-    top: 26%;
-    height: 22%;
-    z-index: 1;
+    top: 51.8%;
+    height: 13.8%;
+    z-index: 2;
     pointer-events: none;
     overflow: hidden;
-    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 62% 100%, 54% 55%, 0% 55%);
+    /* Köşeli polygon yerine tamamen yumuşak kavisli maske (aracın tavanına ve kıyıya değmez) */
     -webkit-mask-image:
-        linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.75) 14%, #000 32%, #000 100%),
-        linear-gradient(180deg, transparent 0%, #000 16%, #000 76%, transparent 100%);
+        radial-gradient(ellipse 34% 62% at 36% 104%, transparent 52%, #000 84%),
+        radial-gradient(ellipse 26% 70% at 6% 92%, transparent 45%, #000 82%),
+        linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.75) 14%, #000 28%, #000 100%),
+        linear-gradient(180deg, transparent 0%, #000 16%, #000 78%, transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image:
-        linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.75) 14%, #000 32%, #000 100%),
-        linear-gradient(180deg, transparent 0%, #000 16%, #000 76%, transparent 100%);
+        radial-gradient(ellipse 34% 62% at 36% 104%, transparent 52%, #000 84%),
+        radial-gradient(ellipse 26% 70% at 6% 92%, transparent 45%, #000 82%),
+        linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.75) 14%, #000 28%, #000 100%),
+        linear-gradient(180deg, transparent 0%, #000 16%, #000 78%, transparent 100%);
     mask-composite: intersect;
 }
 
-.sea-waves .wave {
+.sea-surface {
     position: absolute;
-    left: -25%;
-    width: 150%;
-    height: 18px;
+    top: 0;
+    left: 0;
+    width: 200%;
+    height: 100%;
     background-repeat: repeat-x;
-    background-size: 240px 18px;
-    mix-blend-mode: screen;
+    background-size: 50% 100%;
     will-change: transform;
+    backface-visibility: hidden;
 }
 
-.sea-waves .w1 {
+.sea-surface.s1 {
+    opacity: 0.75;
+    background-image: var(--wave-tex, repeating-linear-gradient(180deg, transparent 0px, rgba(186, 230, 253, 0.14) 2px, transparent 5px));
+    animation: cloudFlowLeft 10s linear infinite;
+}
+
+.sea-surface.s2 {
+    opacity: 0.58;
+    background-image: var(--wave-tex, repeating-linear-gradient(180deg, transparent 0px, rgba(224, 242, 254, 0.12) 2px, transparent 6px));
+    animation: seaCrossFlow 14s linear infinite;
+}
+
+/* Koydaki kayalıklara vuran yumuşak dalga köpüğü */
+.shore-foam {
+    position: absolute;
+    left: 4%;
     top: 14%;
-    opacity: 0.24;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='18' viewBox='0 0 240 18'%3E%3Cpath d='M0 10 Q30 5 60 10 T120 10 T180 10 T240 10' fill='none' stroke='%23cbd5e1' stroke-width='1.1' stroke-opacity='0.65'/%3E%3C/svg%3E");
-    animation: waveFlow1 13s linear infinite, waveBob 4.6s ease-in-out infinite alternate;
-}
-
-.sea-waves .w2 {
-    top: 38%;
-    opacity: 0.22;
-    background-size: 290px 18px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='290' height='18' viewBox='0 0 290 18'%3E%3Cpath d='M0 10 Q36 5 72 10 T145 10 T217 10 T290 10' fill='none' stroke='%23bae6fd' stroke-width='1.2' stroke-opacity='0.55'/%3E%3C/svg%3E");
-    animation: waveFlow2 17s linear infinite, waveBob 5.6s ease-in-out 0.6s infinite alternate;
-}
-
-.sea-waves .w3 {
-    top: 68%;
-    opacity: 0.2;
-    background-size: 210px 18px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='18' viewBox='0 0 210 18'%3E%3Cpath d='M0 9 Q26 5 52 9 T105 9 T157 9 T210 9' fill='none' stroke='%23e2e8f0' stroke-width='1.1' stroke-opacity='0.5'/%3E%3C/svg%3E");
-    animation: waveFlow1 20s linear infinite reverse, waveBob 5s ease-in-out 1.2s infinite alternate;
+    width: 22%;
+    height: 34%;
+    background:
+        radial-gradient(ellipse 55% 38% at 42% 52%, rgba(241, 245, 249, 0.42), transparent 72%),
+        radial-gradient(ellipse 45% 32% at 68% 48%, rgba(186, 230, 253, 0.32), transparent 72%);
+    animation: shoreSurf 4.4s ease-in-out infinite;
+    will-change: transform, opacity;
 }
 
 .sea-glint {
     position: absolute;
-    inset: 6% 4% 12% 10%;
+    inset: 0;
     background:
-        radial-gradient(ellipse 36% 24% at 72% 36%, rgba(186, 230, 253, 0.16), transparent 72%),
-        radial-gradient(ellipse 32% 24% at 42% 32%, rgba(203, 213, 225, 0.12), transparent 74%);
-    mix-blend-mode: screen;
-    animation: seaShimmer 7s ease-in-out infinite alternate;
+        radial-gradient(ellipse 40% 36% at 66% 28%, rgba(224, 242, 254, 0.28), transparent 70%),
+        radial-gradient(ellipse 32% 30% at 42% 30%, rgba(125, 211, 252, 0.18), transparent 72%);
+    animation: seaShimmer 5s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+}
+
+/* ===== 3) Araç far ve stop yansıması (saf radyal geçiş, filtre yok) ===== */
+.car-lights {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.headlight-beam {
+    position: absolute;
+    left: 2%;
+    top: 66.8%;
+    width: 22%;
+    height: 10%;
+    background: radial-gradient(ellipse 90% 48% at 94% 38%, rgba(224, 242, 254, 0.38) 0%, rgba(125, 211, 252, 0.14) 42%, transparent 75%);
+    animation: headlightPulse 4.6s ease-in-out infinite alternate;
+    will-change: opacity;
+}
+
+.taillight-glow {
+    position: absolute;
+    left: 74.2%;
+    top: 65.2%;
+    width: 8.5%;
+    height: 6%;
+    background: radial-gradient(circle at 45% 48%, rgba(248, 113, 113, 0.38) 0%, rgba(239, 68, 68, 0.14) 45%, transparent 72%);
+    animation: taillightPulse 4.2s ease-in-out infinite alternate;
+    will-change: opacity;
+}
+
+/* ===== 4) Kıyı ve sahil yolu boyunca pürüzsüz süzülen sis ===== */
+.hero-fog {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.fog-layer {
+    position: absolute;
+    left: 0;
+    width: 200%;
+    background-repeat: repeat-x;
+    background-size: 50% 100%;
+    will-change: transform;
+    backface-visibility: hidden;
+}
+
+.fog-horizon {
+    top: 44%;
+    height: 15%;
+    opacity: 0.52;
+    background-image: var(--fog-tex, radial-gradient(ellipse 30% 42% at 32% 50%, rgba(203, 213, 225, 0.18), transparent 72%));
+    animation: cloudFlowRight 22s linear infinite;
+}
+
+.fog-ground.f1 {
+    top: 71%;
+    height: 29%;
+    opacity: 0.68;
+    background-image: var(--fog-tex, radial-gradient(ellipse 32% 44% at 28% 55%, rgba(186, 230, 253, 0.16), transparent 72%));
+    animation: cloudFlowRight 15s linear infinite;
+}
+
+.fog-ground.f2 {
+    top: 75%;
+    height: 25%;
+    opacity: 0.54;
+    background-image: var(--cloud-tex-2, radial-gradient(ellipse 28% 42% at 68% 55%, rgba(203, 213, 225, 0.14), transparent 72%));
+    animation: cloudFlowLeft 21s linear infinite;
+}
+
+/* İlk girişte aralanan yumuşak kenarlı sis perdesi */
+.hero-intro-mist {
+    position: absolute;
+    left: -10%;
+    width: 120%;
+    top: 32%;
+    height: 62%;
+    background-image: var(--fog-tex, radial-gradient(ellipse 55% 45% at 50% 50%, rgba(203, 213, 225, 0.28), transparent 72%));
+    background-size: 100% 100%;
+    animation: introMistClear 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes heroIntroDim {
+    from { opacity: 0.45; }
+    to   { opacity: 0; }
+}
+
+@keyframes heroCameraIntro {
+    from { transform: translate3d(0, 1.2%, 0) scale(1.075); }
+    to   { transform: translate3d(0, 0, 0) scale(1.028); }
+}
+
+@keyframes introMistClear {
+    0%   { opacity: 0.85; transform: translate3d(-3%, 0, 0) scale(1.04); }
+    100% { opacity: 0; transform: translate3d(7%, -2%, 0) scale(1.12); }
+}
+
+@keyframes cloudFlowRight {
+    from { transform: translate3d(-50%, 0, 0); }
+    to   { transform: translate3d(0%, 0, 0); }
+}
+
+@keyframes cloudFlowLeft {
+    from { transform: translate3d(0%, 0, 0); }
+    to   { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes seaCrossFlow {
+    0%   { transform: translate3d(-50%, -1.5px, 0); }
+    50%  { transform: translate3d(-25%, 1.5px, 0); }
+    100% { transform: translate3d(0%, -1.5px, 0); }
 }
 
 @keyframes skyBreathe {
-    from { opacity: 0.65; transform: scale(1); }
-    to   { opacity: 1; transform: scale(1.04); }
+    from { opacity: 0.65; }
+    to   { opacity: 1; }
 }
 
-@keyframes skyDriftA {
-    from { transform: translate3d(-5%, 0, 0); }
-    to   { transform: translate3d(6%, 2%, 0); }
-}
-
-@keyframes skyDriftB {
-    from { transform: translate3d(6%, 1%, 0); }
-    to   { transform: translate3d(-6%, -2%, 0); }
-}
-
-@keyframes waveFlow1 {
-    from { background-position-x: 0; }
-    to   { background-position-x: 240px; }
-}
-
-@keyframes waveFlow2 {
-    from { background-position-x: 290px; }
-    to   { background-position-x: 0; }
-}
-
-@keyframes waveBob {
-    from { transform: translateY(-1.5px); }
-    to   { transform: translateY(2px); }
+@keyframes shoreSurf {
+    0%, 100% { opacity: 0.30; transform: translate3d(-3%, 1%, 0) scaleX(0.94); }
+    50%      { opacity: 0.85; transform: translate3d(4%, -2%, 0) scaleX(1.06); }
 }
 
 @keyframes seaShimmer {
-    0%   { opacity: 0.35; transform: translateX(-1.5%); }
-    50%  { opacity: 0.7; transform: translateX(1.5%); }
-    100% { opacity: 0.4; transform: translateX(-1%); }
+    0%   { opacity: 0.45; transform: translate3d(-1.5%, 0, 0); }
+    100% { opacity: 0.90; transform: translate3d(1.5%, 0, 0); }
+}
+
+@keyframes headlightPulse {
+    from { opacity: 0.62; }
+    to   { opacity: 0.95; }
+}
+
+@keyframes taillightPulse {
+    from { opacity: 0.58; }
+    to   { opacity: 0.90; }
 }
 
 .mp1-title1 {
@@ -1041,5 +1222,8 @@ footer {
     .reveal { opacity: 1; transform: none; transition: none; }
     .mp1-title1, .mainpage1 .eyebrow, .mp1-title2, .mainpage1 .mainpagelink,
     .logo-car, .logo-text, .logo-text::after, .logo-bolt,
-    .sky-ambient, .sky-cloud, .sea-waves .wave, .sea-glint { animation: none; }
+    .hero-world, .sky-ambient, .sky-cloud, .sea-surface, .sea-waves .wave,
+    .shore-foam, .sea-glint, .headlight-beam, .taillight-glow,
+    .fog-layer, .hero-intro-mist, .hero-intro-dim { animation: none; }
+    .hero-intro-mist, .hero-intro-dim { display: none; }
 }
