@@ -34,6 +34,7 @@ public sealed class MainForm : XtraForm
     private SplitContainer _splitCatMain = null!;
     private SplitContainer _splitMod = null!;
     private SplitContainer _splitCust = null!;
+    private SplitContainer _splitAi = null!;
 
     // Dashboard KPI etiketleri ve tabloları
     private LabelControl _kpiTotal = null!;
@@ -96,10 +97,15 @@ public sealed class MainForm : XtraForm
     private GridControl _gridCustomers = null!;
     private GridView _viewCustomers = null!;
 
-    // Vella AI sekmesi kontrolleri
+    // Vella AI ve Canlı Web Mesajları sekmesi kontrolleri
     private MemoEdit _aiHistory = null!;
     private TextEdit _aiPrompt = null!;
     private SimpleButton _btnAskAi = null!;
+    private GridControl _gridMessages = null!;
+    private GridView _viewMessages = null!;
+    private MemoEdit _msgDetailBox = null!;
+    private System.Windows.Forms.Timer _liveSyncTimer = null!;
+    private string _lastSyncSignature = string.Empty;
 
     public MainForm(VelloraDatabase db, RentalService service, IAiAssistantService ai, string adminUser)
     {
@@ -130,7 +136,11 @@ public sealed class MainForm : XtraForm
         Controls.Add(tabs);
         Controls.Add(header);
 
-        Load += (_, _) => RefreshAllData();
+        _liveSyncTimer = new System.Windows.Forms.Timer { Interval = 2500 };
+        _liveSyncTimer.Tick += (_, _) => PollWebDatabaseChanges();
+
+        Load += (_, _) => { RefreshAllData(); _liveSyncTimer.Start(); };
+        FormClosed += (_, _) => _liveSyncTimer.Stop();
         Shown += (_, _) => ApplySplitterWidths();
     }
 
@@ -142,6 +152,7 @@ public sealed class MainForm : XtraForm
         SafeSplit(_splitCatMain, 260);
         SafeSplit(_splitMod, 355);
         SafeSplit(_splitCust, 355);
+        SafeSplit(_splitAi, 540);
     }
 
     private static void SafeSplit(SplitContainer? sc, int distance)
@@ -645,16 +656,20 @@ public sealed class MainForm : XtraForm
         return page;
     }
 
-    /* ==================== 6. VELLA YAPAY ZEKA DANIŞMANI ==================== */
+    /* ==================== 6. VELLA YAPAY ZEKA DANIŞMANI & CANLI WEB SOHBETLERİ ==================== */
     private XtraTabPage BuildAiAssistantTab()
     {
-        var page = new XtraTabPage { Text = "Vella Yapay Zeka Danışmanı" };
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 1, RowCount = 3 };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
+        var page = new XtraTabPage { Text = "Vella AI && Web Mesajları" };
+        _splitAi = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
-        var chips = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        // Sol Panel: Yönetici Vella Yapay Zeka Danışmanı
+        var grpAdminAi = new GroupControl { Text = "Yönetici Vella Yapay Zeka Danışmanı", Dock = DockStyle.Fill };
+        var leftRoot = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8), ColumnCount = 1, RowCount = 3 };
+        leftRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        leftRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        leftRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
+
+        var chips = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
         foreach (var q in new[]
         {
             "Canlı filo ve ciro analizi yap",
@@ -663,7 +678,7 @@ public sealed class MainForm : XtraForm
             "Aktif kampanya ve indirimler neler?"
         })
         {
-            var chip = UiFactory.CreateButton(q, null, 245);
+            var chip = UiFactory.CreateButton(q, null, 235);
             var captured = q;
             chip.Click += async (_, _) => await AskAiAsync(captured);
             chips.Controls.Add(chip);
@@ -671,28 +686,71 @@ public sealed class MainForm : XtraForm
 
         _aiHistory = new MemoEdit { Dock = DockStyle.Fill };
         _aiHistory.Properties.ReadOnly = true;
-        _aiHistory.Properties.Appearance.Font = new Font("Segoe UI", 10.5f);
+        _aiHistory.Properties.Appearance.Font = new Font("Segoe UI", 10f);
         _aiHistory.Text = $"[Vella · {_ai.ProviderName}]\r\nMerhaba! Vellora filosunun canlı veritabanı verilerine bağlıyım. Filo doluluğu, bakımdaki araçlar, ciro analizi veya müşteri senaryolarına göre araç önerisi sorabilirsiniz.\r\n";
 
         var inputRow = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
         _aiPrompt = new TextEdit { Dock = DockStyle.Fill };
-        _aiPrompt.Properties.NullValuePrompt = "Vella'ya filo durumu, gelir analizi veya araç önerisi sorun...";
+        _aiPrompt.Properties.NullValuePrompt = "Yönetici olarak Vella'ya soru sorun...";
         _aiPrompt.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await AskAiAsync(_aiPrompt.Text); }
         };
 
-        _btnAskAi = UiFactory.CreateButton("Vella'ya Sor", UiFactory.AccentTeal, 160);
+        _btnAskAi = UiFactory.CreateButton("Vella'ya Sor", UiFactory.AccentTeal, 145);
         _btnAskAi.Dock = DockStyle.Right;
         _btnAskAi.Click += async (_, _) => await AskAiAsync(_aiPrompt.Text);
 
         inputRow.Controls.Add(_aiPrompt);
         inputRow.Controls.Add(_btnAskAi);
 
-        root.Controls.Add(chips, 0, 0);
-        root.Controls.Add(_aiHistory, 0, 1);
-        root.Controls.Add(inputRow, 0, 2);
-        page.Controls.Add(root);
+        leftRoot.Controls.Add(chips, 0, 0);
+        leftRoot.Controls.Add(_aiHistory, 0, 1);
+        leftRoot.Controls.Add(inputRow, 0, 2);
+        grpAdminAi.Controls.Add(leftRoot);
+
+        // Sağ Panel: Web Sitesinden Gelen Canlı Vella Sohbetleri & Müşteri Destek Mesajları
+        var grpWebFeed = new GroupControl { Text = "Web Vitrini Canlı Vella Soruları && Müşteri Destek Mesajları (Otomatik Senkronize)", Dock = DockStyle.Fill };
+        var rightRoot = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8), ColumnCount = 1, RowCount = 3 };
+        rightRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 68f));
+        rightRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 32f));
+        rightRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        (_gridMessages, _viewMessages) = UiFactory.CreateGrid();
+        ConfigureColumns(_viewMessages,
+            ("SenderName", "Kaynak / Gönderen", 165),
+            ("Phone", "Kanal / Telefon", 115),
+            ("MessageText", "Müşteri Sorusu & Vella Yanıtı / Mesaj", 360),
+            ("CreatedAt", "Tarih / Saat", 135));
+
+        _msgDetailBox = new MemoEdit { Dock = DockStyle.Fill };
+        _msgDetailBox.Properties.ReadOnly = true;
+        _msgDetailBox.Properties.Appearance.Font = new Font("Segoe UI", 10f);
+        _msgDetailBox.Properties.NullValuePrompt = "Detayını okumak için yukarıdaki tablodan bir Vella sohbeti veya destek mesajı seçin...";
+
+        _viewMessages.FocusedRowChanged += (_, _) =>
+        {
+            if (_viewMessages.GetFocusedRow() is SupportMessage sm)
+            {
+                _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
+            }
+        };
+
+        var msgBtns = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Padding = new Padding(0, 6, 0, 0) };
+        var btnSyncNow = UiFactory.CreateButton("Şimdi Yenile", UiFactory.AccentTeal, 145);
+        btnSyncNow.Click += (_, _) => RefreshMessagesAndStatsOnly();
+        var btnDelMsg = UiFactory.CreateButton("Seçili Kaydı Sil", UiFactory.DangerRed, 155);
+        btnDelMsg.Click += OnDeleteMessageClick;
+        msgBtns.Controls.AddRange(new Control[] { btnSyncNow, btnDelMsg });
+
+        rightRoot.Controls.Add(_gridMessages, 0, 0);
+        rightRoot.Controls.Add(_msgDetailBox, 0, 1);
+        rightRoot.Controls.Add(msgBtns, 0, 2);
+        grpWebFeed.Controls.Add(rightRoot);
+
+        _splitAi.Panel1.Controls.Add(grpAdminAi);
+        _splitAi.Panel2.Controls.Add(grpWebFeed);
+        page.Controls.Add(_splitAi);
         return page;
     }
 
@@ -725,6 +783,7 @@ public sealed class MainForm : XtraForm
             var models = _service.Models.GetAll();
             var vehicles = _service.Vehicles.GetAll();
             var customers = _service.Customers.GetAll();
+            var messages = _service.Messages.GetAll();
 
             _resLocation.Properties.DataSource = locations;
             _vehLocation.Properties.DataSource = locations;
@@ -736,9 +795,74 @@ public sealed class MainForm : XtraForm
             _gridCategories.DataSource = categories;
             _gridModels.DataSource = models;
             _gridCustomers.DataSource = customers;
+            _gridMessages.DataSource = messages;
+            if (messages.Count > 0 && string.IsNullOrEmpty(_msgDetailBox.Text))
+            {
+                var sm = messages[0];
+                _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
+            }
+
+            _lastSyncSignature = $"{summary.SupportMessages}:{ (messages.Count > 0 ? messages[0].Id : 0) }:{summary.ActiveReservations}:{summary.CancelledReservations}";
 
             BindReservationModelFilter();
             UpdateLiveQuoteAndAvailability();
+        });
+    }
+
+    private void PollWebDatabaseChanges()
+    {
+        try
+        {
+            var summary = _service.GetDashboardSummary();
+            var messages = _service.Messages.GetAll();
+            var sig = $"{summary.SupportMessages}:{ (messages.Count > 0 ? messages[0].Id : 0) }:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            if (sig == _lastSyncSignature) return;
+            _lastSyncSignature = sig;
+            RefreshMessagesAndStatsOnly();
+        }
+        catch
+        {
+            // Arka plan yoklamasında geçici kilit olursa sessizce bir sonraki turu bekle
+        }
+    }
+
+    private void RefreshMessagesAndStatsOnly()
+    {
+        ExecuteSafely(() =>
+        {
+            var summary = _service.GetDashboardSummary();
+            _kpiTotal.Text = summary.TotalVehicles.ToString();
+            _kpiAvail.Text = summary.AvailableToday.ToString();
+            _kpiRented.Text = summary.RentedToday.ToString();
+            _kpiMaint.Text = summary.InMaintenance.ToString();
+            _kpiActiveRes.Text = summary.ActiveReservations.ToString();
+            _kpiRevenue.Text = $"{summary.ActiveRevenue:N0} ₺";
+            _gridCatSummary.DataSource = summary.CategoryBreakdown;
+
+            var reservations = _service.GetAllReservations();
+            _gridRecentRes.DataSource = reservations.Take(12).ToList();
+            _gridReservations.DataSource = reservations;
+            _gridCustomers.DataSource = _service.Customers.GetAll();
+
+            var messages = _service.Messages.GetAll();
+            _gridMessages.DataSource = messages;
+            if (messages.Count > 0)
+            {
+                var sm = messages[0];
+                _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
+            }
+            _lastSyncSignature = $"{summary.SupportMessages}:{ (messages.Count > 0 ? messages[0].Id : 0) }:{summary.ActiveReservations}:{summary.CancelledReservations}";
+        });
+    }
+
+    private void OnDeleteMessageClick(object? sender, EventArgs e)
+    {
+        if (_viewMessages.GetFocusedRow() is not SupportMessage sm) return;
+        ExecuteSafely(() =>
+        {
+            _service.Messages.Delete(sm.Id);
+            _msgDetailBox.Text = string.Empty;
+            RefreshMessagesAndStatsOnly();
         });
     }
 
