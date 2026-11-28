@@ -33,7 +33,7 @@ test('filo, modeller ve tohum verisi yüklenir', () => {
   const b = store.bootstrap();
   assert.strictEqual(b.categories.length, 7);
   assert.strictEqual(b.models.length, 15);
-  assert.strictEqual(b.locations.length, 6);
+  assert.strictEqual(b.locations.length, 9);
   assert.ok(b.stats.vehicles >= 100);
   // her kategorinin en az 2 modeli var ve her modelin kendi görseli tanımlı
   b.categories.forEach((c) => assert.ok(modelsOf(c.slug).length >= 2, c.slug));
@@ -81,22 +81,25 @@ test('belirli model seçilince o modelin aracı atanır', () => {
 });
 
 test('müsaitlik: bakımdaki araçlar ve çakışan tarihler', () => {
-  // Antalya (id 5) elektrikli araçları bakımda -> sınıf ve modeller müsait değil
-  const av = store.availability({ location: 5, pickup: iso(base), dropoff: iso(add(base, 2)) });
+  const bLocs = store.bootstrap().locations;
+  const antalyaId = bLocs.find((l) => l.name === 'Antalya Havalimanı').id;
+  const ankaraId = bLocs.find((l) => l.name === 'Ankara Esenboğa').id;
+  // Antalya elektrikli araçları bakımda -> sınıf ve modeller müsait değil
+  const av = store.availability({ location: antalyaId, pickup: iso(base), dropoff: iso(add(base, 2)) });
   assert.strictEqual(av.categories.find((a) => a.slug === 'elektrikli').available, 0);
   modelsOf('elektrikli').forEach((m) => assert.strictEqual(av.models.find((x) => x.id === m.id).available, 0));
-  assert.throws(() => store.createReservation(body({ location: 5, category: 'elektrikli' })), /müsait araç/);
+  assert.throws(() => store.createReservation(body({ location: antalyaId, category: 'elektrikli' })), /müsait araç/);
 
-  // Ankara (id 3) SUV: iki model, her birinden 1 araç
+  // Ankara SUV: iki model, her birinden 1 araç
   const [a, b] = modelsOf('suv');
-  const bk = (over) => body(Object.assign({ location: 3, category: 'suv', phone: '0555 000 11 22' }, over));
+  const bk = (over) => body(Object.assign({ location: ankaraId, category: 'suv', phone: '0555 000 11 22' }, over));
   const p1 = iso(add(base, 20)), p2 = iso(add(base, 23));
   store.createReservation(bk({ model: a.id, pickup: p1, dropoff: p2 }));
   assert.throws(() => store.createReservation(bk({ model: a.id, pickup: iso(add(base, 21)), dropoff: iso(add(base, 24)) })), /modelden/);
   // modelsiz istek diğer modeli alır; ardından sınıf dolar
   assert.strictEqual(store.createReservation(bk({ pickup: iso(add(base, 21)), dropoff: iso(add(base, 24)) })).reservation.model, b.name);
   assert.throws(() => store.createReservation(bk({ pickup: iso(add(base, 21)), dropoff: iso(add(base, 24)) })), /müsait araç/);
-  const av2 = store.availability({ location: 3, pickup: iso(add(base, 21)), dropoff: iso(add(base, 22)) });
+  const av2 = store.availability({ location: ankaraId, pickup: iso(add(base, 21)), dropoff: iso(add(base, 22)) });
   assert.strictEqual(av2.categories.find((x) => x.slug === 'suv').available, 0);
   // çakışmayan tarih alınabilir (teslim günü = sonraki alış günü)
   store.createReservation(bk({ model: a.id, pickup: p2, dropoff: iso(add(base, 25)) }));

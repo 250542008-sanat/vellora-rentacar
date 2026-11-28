@@ -125,6 +125,7 @@ function seed() {
   if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n > 0) return;
 
   const locations = [
+    ['Elazığ Havalimanı', 'Elazığ'], ['Elazığ Terminal', 'Elazığ'], ['Elazığ Fırat Üniversitesi', 'Elazığ'],
     ['İstanbul Havalimanı', 'İstanbul'], ['Sabiha Gökçen Havalimanı', 'İstanbul'],
     ['Ankara Esenboğa', 'Ankara'], ['İzmir Adnan Menderes', 'İzmir'],
     ['Antalya Havalimanı', 'Antalya'], ['Bodrum Milas', 'Muğla']
@@ -186,12 +187,16 @@ function seed() {
       const plate = '23 VLR ' + String(100 + n);
       insVeh.run(model.id, locIdx + 1, plate, 2023 + (n % 3), status || 'active');
     };
-    // Her modelden her noktada 1 araç. Antalya'daki elektrikli araçlar bakımda (müsaitlik mantığını göstermek için)
-    locations.forEach((_, li) => modelRows.forEach((m) => {
-      addVehicle(m, li, li === 4 && categories[m.catIdx][0] === 'elektrikli' ? 'maintenance' : 'active');
+    // Her modelden her noktada 1 araç. Antalya Havalimanı'ndaki elektrikli araçlar bakımda (müsaitlik mantığını göstermek için)
+    locations.forEach((loc, li) => modelRows.forEach((m) => {
+      addVehicle(m, li, loc[0] === 'Antalya Havalimanı' && categories[m.catIdx][0] === 'elektrikli' ? 'maintenance' : 'active');
     }));
-    // İstanbul noktalarında ekonomik, hibrit ve sedan modellerinden ikinci araç
-    [0, 1].forEach((li) => modelRows.filter((m) => ['ekonomik', 'hibrit', 'sedan'].includes(categories[m.catIdx][0])).forEach((m) => addVehicle(m, li)));
+    // Elazığ ve İstanbul noktalarında ekonomik, hibrit ve sedan modellerinden ikinci araç
+    locations.forEach((loc, li) => {
+      if (loc[1] === 'Elazığ' || loc[1] === 'İstanbul') {
+        modelRows.filter((m) => ['ekonomik', 'hibrit', 'sedan'].includes(categories[m.catIdx][0])).forEach((m) => addVehicle(m, li));
+      }
+    });
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
@@ -200,5 +205,57 @@ function seed() {
 }
 
 seed();
+
+/* Mevcut veritabanına Elazığ teslim noktalarını (filosuyla birlikte) ve yeni araç aksesuarlarını güvenle ekle */
+(function ensureLocationsAndAccessories() {
+  const extraItems = [
+    ['bike', 'Arka bagaj bisiklet taşıyıcı', 180, 'day'],
+    ['roofbox', 'Tavan port bagaj (420 Lt)', 220, 'day'],
+    ['ski', 'Kayak taşıyıcı & kar zinciri', 190, 'day'],
+    ['wifi', 'Araç içi 5G Wi-Fi & şarj kiti', 95, 'day'],
+    ['pet', 'Evcil hayvan koltuk koruma kiti', 110, 'once'],
+    ['cooler', '12V araç içi mini soğutucu dolap', 85, 'day'],
+    ['hgs', 'Hızlı geçiş HGS & otoyol paketi', 140, 'once']
+  ];
+  const exStmt = db.prepare('INSERT OR IGNORE INTO extras (key, name, price, per) VALUES (?, ?, ?, ?)');
+  extraItems.forEach((e) => exStmt.run(...e));
+
+  const elazigLocs = [
+    ['Elazığ Havalimanı', 'Elazığ'],
+    ['Elazığ Terminal', 'Elazığ'],
+    ['Elazığ Fırat Üniversitesi', 'Elazığ']
+  ];
+  const insLoc = db.prepare('INSERT OR IGNORE INTO locations (name, city) VALUES (?, ?)');
+  elazigLocs.forEach((l) => insLoc.run(l[0], l[1]));
+
+  const models = db.prepare('SELECT id FROM models ORDER BY id').all();
+  if (!models.length) return;
+
+  let maxNum = 300;
+  db.prepare('SELECT plate FROM vehicles').all().forEach((r) => {
+    const m = String(r.plate).match(/(\d+)$/);
+    if (m) maxNum = Math.max(maxNum, Number(m[1]));
+  });
+
+  const insVeh = db.prepare('INSERT OR IGNORE INTO vehicles (model_id, location_id, plate, year, status) VALUES (?, ?, ?, ?, ?)');
+  db.exec('BEGIN');
+  try {
+    elazigLocs.forEach((l) => {
+      const locRow = db.prepare('SELECT id FROM locations WHERE name = ?').get(l[0]);
+      if (!locRow) return;
+      const cnt = db.prepare('SELECT COUNT(*) AS n FROM vehicles WHERE location_id = ?').get(locRow.id).n;
+      if (cnt === 0) {
+        models.forEach((m) => {
+          maxNum += 1;
+          insVeh.run(m.id, locRow.id, '23 VLR ' + maxNum, 2024 + (maxNum % 2), 'active');
+        });
+      }
+    });
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+})();
 
 module.exports = db;

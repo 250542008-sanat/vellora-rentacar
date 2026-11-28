@@ -160,9 +160,119 @@ public sealed class VelloraDatabase
         using var countCmd = conn.CreateCommand();
         countCmd.CommandText = "SELECT COUNT(*) FROM categories;";
         var existing = Convert.ToInt32(countCmd.ExecuteScalar());
-        if (existing > 0) return;
+        if (existing == 0)
+        {
+            SeedInitialData(conn);
+        }
 
-        SeedInitialData(conn);
+        EnsureElazigLocationsAndAccessories(conn);
+    }
+
+    private static void EnsureElazigLocationsAndAccessories(SqliteConnection conn)
+    {
+        var extraItems = new (string Key, string Name, int Price, string Per)[]
+        {
+            ("bike", "Arka bagaj bisiklet taşıyıcı", 180, "day"),
+            ("roofbox", "Tavan port bagaj (420 Lt)", 220, "day"),
+            ("ski", "Kayak taşıyıcı & kar zinciri", 190, "day"),
+            ("wifi", "Araç içi 5G Wi-Fi & şarj kiti", 95, "day"),
+            ("pet", "Evcil hayvan koltuk koruma kiti", 110, "once"),
+            ("cooler", "12V araç içi mini soğutucu dolap", 85, "day"),
+            ("hgs", "Hızlı geçiş HGS & otoyol paketi", 140, "once")
+        };
+
+        var elazigLocations = new (string Name, string City)[]
+        {
+            ("Elazığ Havalimanı", "Elazığ"),
+            ("Elazığ Terminal", "Elazığ"),
+            ("Elazığ Fırat Üniversitesi", "Elazığ")
+        };
+
+        using var tx = conn.BeginTransaction();
+        foreach (var ex in extraItems)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT OR IGNORE INTO extras (key, name, price, per) VALUES ($k, $n, $p, $pe);";
+            cmd.Parameters.AddWithValue("$k", ex.Key);
+            cmd.Parameters.AddWithValue("$n", ex.Name);
+            cmd.Parameters.AddWithValue("$p", ex.Price);
+            cmd.Parameters.AddWithValue("$pe", ex.Per);
+            cmd.ExecuteNonQuery();
+        }
+
+        foreach (var loc in elazigLocations)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT OR IGNORE INTO locations (name, city) VALUES ($n, $c);";
+            cmd.Parameters.AddWithValue("$n", loc.Name);
+            cmd.Parameters.AddWithValue("$c", loc.City);
+            cmd.ExecuteNonQuery();
+        }
+
+        var modelIds = new List<int>();
+        using (var mCmd = conn.CreateCommand())
+        {
+            mCmd.Transaction = tx;
+            mCmd.CommandText = "SELECT id FROM models ORDER BY id;";
+            using var r = mCmd.ExecuteReader();
+            while (r.Read()) modelIds.Add(r.GetInt32(0));
+        }
+
+        int maxPlateNum = 300;
+        using (var pCmd = conn.CreateCommand())
+        {
+            pCmd.Transaction = tx;
+            pCmd.CommandText = "SELECT plate FROM vehicles;";
+            using var r = pCmd.ExecuteReader();
+            while (r.Read())
+            {
+                var s = r.GetString(0);
+                var parts = s.Split(' ');
+                if (parts.Length > 0 && int.TryParse(parts[^1], out var num) && num > maxPlateNum)
+                    maxPlateNum = num;
+            }
+        }
+
+        foreach (var loc in elazigLocations)
+        {
+            int locId;
+            using (var lCmd = conn.CreateCommand())
+            {
+                lCmd.Transaction = tx;
+                lCmd.CommandText = "SELECT id FROM locations WHERE name = $n;";
+                lCmd.Parameters.AddWithValue("$n", loc.Name);
+                locId = Convert.ToInt32(lCmd.ExecuteScalar());
+            }
+
+            int vCount;
+            using (var cCmd = conn.CreateCommand())
+            {
+                cCmd.Transaction = tx;
+                cCmd.CommandText = "SELECT COUNT(*) FROM vehicles WHERE location_id = $lid;";
+                cCmd.Parameters.AddWithValue("$lid", locId);
+                vCount = Convert.ToInt32(cCmd.ExecuteScalar());
+            }
+
+            if (vCount == 0)
+            {
+                foreach (var mid in modelIds)
+                {
+                    maxPlateNum++;
+                    using var vCmd = conn.CreateCommand();
+                    vCmd.Transaction = tx;
+                    vCmd.CommandText = "INSERT OR IGNORE INTO vehicles (model_id, location_id, plate, year, status) VALUES ($m, $l, $p, $y, 'active');";
+                    vCmd.Parameters.AddWithValue("$m", mid);
+                    vCmd.Parameters.AddWithValue("$l", locId);
+                    vCmd.Parameters.AddWithValue("$p", $"23 VLR {maxPlateNum}");
+                    vCmd.Parameters.AddWithValue("$y", 2024 + (maxPlateNum % 2));
+                    vCmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        tx.Commit();
     }
 
     private static void SeedInitialData(SqliteConnection conn)
