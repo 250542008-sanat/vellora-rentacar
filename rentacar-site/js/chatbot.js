@@ -236,9 +236,9 @@
     }
     if (has('indirim', 'kampanya', 'hafta sonu')) return 'Cumartesi veya Pazar başlayan kiralamalarda %15 indirim uygulanıyor. İlk rezervasyonda ek sürücü de ücretsiz.';
     if (has('iptal', 'iade')) return 'Alış tarihinden 24 saat öncesine kadar iptal ücretsizdir. Rezervasyonlarınızı sayfanın altındaki "Rezervasyonlarım" bölümünden veya üstteki hesap simgesinden kodla iptal edebilirsiniz.';
-    if (has('ek sürücü', 'bebek', 'koltuk', 'kasko', 'ekstra', 'adrese')) return 'Ek hizmetler: ek sürücü 120 ₺/gün, bebek koltuğu 80 ₺/gün, tam kasko 250 ₺/gün, adrese teslimat tek sefer 300 ₺.';
+    if (has('ek sürücü', 'bebek', 'koltuk', 'kasko', 'ekstra', 'adrese', 'bisiklet', 'port bagaj', 'aksesuar', 'kayak', 'wifi', 'soğutucu', 'hgs')) return 'Hizmet ve aksesuarlarımız: arka bagaj bisiklet taşıyıcı (180 ₺/gün), tavan port bagaj (220 ₺/gün), kayak taşıyıcı & kar zinciri (190 ₺/gün), 5G Wi-Fi (95 ₺/gün), bebek koltuğu (80 ₺/gün), ek sürücü (120 ₺/gün - ilk kiralamada ücretsiz), tam kasko (250 ₺/gün) ve adrese teslimat (300 ₺).';
     if (has('ehliyet', 'yaş', 'yas', 'belge', 'depozito', 'kredi')) return 'Minimum yaş 21 ve en az 2 yıllık ehliyet gerekir. Kimlik ve kredi kartı ile teslim alınır. Kasko ve 7/24 yol yardımı dahildir.';
-    if (has('teslim', 'nokta', 'havalimanı', 'havalimani', 'şube', 'nerede')) return 'Teslim noktalarımız: İstanbul Havalimanı, Sabiha Gökçen, Ankara Esenboğa, İzmir Adnan Menderes, Antalya ve Bodrum Milas.';
+    if (has('teslim', 'nokta', 'havalimanı', 'havalimani', 'şube', 'nerede', 'elazığ', 'elazig', 'fırat', 'firat', 'terminal')) return 'Teslim noktalarımız: Elazığ Havalimanı, Elazığ Terminal, Elazığ Fırat Üniversitesi, İstanbul Havalimanı, Sabiha Gökçen, Ankara Esenboğa, İzmir Adnan Menderes, Antalya Havalimanı ve Bodrum Milas.';
     if (has('iletişim', 'telefon', 'destek', 'yardım', 'yol yardımı')) return 'Destek hattımız 0850 000 00 00, e-posta destek@vellora.example. Yol yardımı 7/24 hizmet verir.';
     if (has('rezervasyon', 'kirala')) return 'Rezervasyon için sayfadaki "Filomuz" kataloğundan model seçebilir veya doğrudan "Rezervasyon" formunu doldurabilirsiniz. Müsaitlik ve fiyat anında hesaplanır.';
     if (has('teşekkür', 'sağ ol', 'sag ol')) return 'Rica ederim! Başka bir sorunuz olursa buradayım.';
