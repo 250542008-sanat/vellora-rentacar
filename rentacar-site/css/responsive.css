@@ -1,0 +1,164 @@
+@media (max-width: 1080px) {
+
+    /* Navbar */
+
+    .navlinks {
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        padding: 0 16px;
+    }
+
+    .navlink {
+        display: none;
+    }
+
+    .navlinks > li:not(.logo) {
+        display: none;
+    }
+
+    .responsivediv,
+    .navlinks .responsivediv li {
+        display: flex;
+    }
+
+    .logo {
+        display: flex !important;
+        margin-inline: 0;
+    }
+
+    /* Mobil açılır menü */
+    nav.open {
+        height: auto;
+        background-color: rgba(8, 8, 9, 0.96);
+    }
+
+    nav.open .navlinks {
+        flex-wrap: wrap;
+        height: auto;
+        align-items: flex-start;
+        padding-bottom: 16px;
+    }
+
+    nav.open .navlinks > li:not(.logo) {
+        display: flex;
+        width: 100%;
+        order: 3;
+    }
+
+    nav.open .navlink {
+        display: block;
+        margin: 0;
+        padding: 14px 4px;
+        font-size: 17px;
+        width: 100%;
+        border-bottom: 1px solid var(--line);
+    }
+
+    nav.open .responsivediv {
+        order: 2;
+        margin-left: auto;
+        height: var(--nav-h);
+    }
+
+    .logo {
+        height: var(--nav-h);
+    }
+
+    .respnavbar {
+        display: flex;
+    }
+
+    .responsivediv {
+        position: static;
+    }
+
+    /* Bilgi çubuğu */
+
+    .infobartext {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .infobar a {
+        margin-left: 0;
+    }
+
+    /* Hero'lar */
+
+    .mainpage1 {
+        height: 640px;
+        background-position: 55% bottom;
+    }
+
+    .sea-waves {
+        display: none;
+    }
+
+    .mp1-title1 {
+        font-size: 38px;
+    }
+
+    .mp1-title2 {
+        font-size: 20px;
+    }
+
+    .mp2-title1,
+    .mp3-title {
+        font-size: 38px;
+    }
+
+    .mp2-desc,
+    .mp3desc {
+        font-size: 18px;
+    }
+
+    .mainpagelink {
+        font-size: 17px;
+        gap: 20px;
+    }
+
+    .mainpage2,
+    .mainpage3 {
+        height: 600px;
+    }
+
+    /* Grid */
+
+    .grid-item {
+        flex-basis: 100%;
+    }
+
+    .promo {
+        height: 500px;
+    }
+
+    .promo-title {
+        font-size: 30px;
+    }
+
+    /* Özellikler */
+
+    .section-title {
+        font-size: 32px;
+    }
+
+    .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    /* Form */
+
+    .booking-form {
+        grid-template-columns: 1fr;
+        padding: 22px;
+    }
+
+    .summary {
+        grid-template-columns: 1fr;
+    }
+
+    .footer-cols {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,247 @@
+/* Vellora - "Vella" yapay zeka asistanı arayüzü */
+(function () {
+  'use strict';
+
+  var V = window.Vellora;
+
+  // Sunucuya ulaşılamazsa yedek filo listesi
+  var FALLBACK_CATS = [
+    { slug: 'ekonomik', name: 'Ekonomik Hatchback', daily_price: 650, seats: 5 },
+    { slug: 'hibrit', name: 'Hibrit Konfor', daily_price: 900, seats: 5 },
+    { slug: 'sedan', name: 'Prestige Sedan', daily_price: 1100, seats: 5 },
+    { slug: 'suv', name: 'Premium SUV', daily_price: 1450, seats: 5 },
+    { slug: 'minivan', name: 'Aile & Minivan', daily_price: 1600, seats: 8 },
+    { slug: 'elektrikli', name: 'Elektrikli GT', daily_price: 1750, seats: 5 },
+    { slug: 'luks', name: 'Lüks Cabrio', daily_price: 3200, seats: 2 }
+  ];
+  var SUGGESTIONS = ['6 kişiyiz, hangi araç uygun?', 'Hibrit veya elektrikli ne var?', 'İptal koşulları neler?', 'Hafta sonu indirimi nedir?'];
+  var WELCOME = 'Merhaba, ben Vella, Vellora\'nın yapay zeka asistanıyım. 7 farklı araç sınıfımız ve 15 modelimiz arasından size uygun aracı bulmak, fiyat ve rezervasyon konusunda yardımcı olmak için buradayım.';
+
+  var history = [];
+  var busy = false;
+  var aiOnline = null; // null: bilinmiyor
+
+  function getCats() { return (V && V.categories && V.categories.length) ? V.categories : FALLBACK_CATS; }
+  function getModels() { return (V && V.models && V.models.length) ? V.models : []; }
+
+  /* ---------- Arayüz ---------- */
+  var root = document.createElement('div');
+  root.id = 'vella';
+  root.innerHTML =
+    '<button id="vella-toggle" class="vella-fab" aria-label="Yapay zeka asistanını aç" aria-expanded="false">' +
+      '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2a9 9 0 0 0-9 9c0 2.4.9 4.5 2.5 6.1L4.7 21.3a.8.8 0 0 0 1 1l4.1-1.7c.7.2 1.4.3 2.2.3a9 9 0 0 0 0-18zm-3.5 9.8a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm3.5 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm3.5 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6z"/></svg>' +
+      '<span class="vella-pulse"></span></button>' +
+    '<section id="vella-panel" class="vella-panel" aria-label="Vella yapay zeka asistanı" hidden>' +
+      '<header class="vella-head">' +
+        '<div class="vella-avatar">V</div>' +
+        '<div class="vella-title"><strong>Vella</strong><span id="vella-status"><i class="dot"></i> AI asistan</span></div>' +
+        '<button id="vella-close" class="vella-close" aria-label="Kapat">&times;</button>' +
+      '</header>' +
+      '<div id="vella-msgs" class="vella-msgs" role="log" aria-live="polite"></div>' +
+      '<div id="vella-chips" class="vella-chips"></div>' +
+      '<form id="vella-form" class="vella-form" autocomplete="off">' +
+        '<input id="vella-input" type="text" maxlength="400" placeholder="Bir şey sorun…" aria-label="Mesajınız">' +
+        '<button id="vella-send" type="submit" aria-label="Gönder"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.4 20.4l17.5-8a.5.5 0 0 0 0-.9L3.4 3.6a.5.5 0 0 0-.7.6l2.4 6.8 9.4 1-9.4 1-2.4 6.8a.5.5 0 0 0 .7.6z"/></svg></button>' +
+      '</form>' +
+    '</section>';
+  document.body.appendChild(root);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var panel = $('vella-panel'), msgs = $('vella-msgs'), input = $('vella-input'), chips = $('vella-chips');
+
+  function open(state) {
+    panel.hidden = !state;
+    $('vella-toggle').setAttribute('aria-expanded', String(state));
+    root.classList.toggle('is-open', state);
+    if (state) { input.focus(); if (!msgs.children.length) addBot(WELCOME); checkStatus(); }
+  }
+  $('vella-toggle').addEventListener('click', function () { open(panel.hidden); });
+  $('vella-close').addEventListener('click', function () { open(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) open(false); });
+
+  SUGGESTIONS.forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = s;
+    b.addEventListener('click', function () { send(s); });
+    chips.appendChild(b);
+  });
+
+  function scrollDown() { msgs.scrollTop = msgs.scrollHeight; }
+
+  function addUser(text) {
+    var d = document.createElement('div');
+    d.className = 'vella-msg user';
+    d.textContent = text;
+    msgs.appendChild(d); scrollDown();
+  }
+
+  function resolvePick(label) {
+    var q = label.toLocaleLowerCase('tr');
+    var cat = getCats().filter(function (c) {
+      return c.name.toLocaleLowerCase('tr') === q || c.slug === q;
+    })[0];
+    if (cat) return { label: cat.name, slug: cat.slug, modelId: '' };
+
+    var mod = getModels().filter(function (m) {
+      return m.name.toLocaleLowerCase('tr') === q || m.name.toLocaleLowerCase('tr').indexOf(q) > -1;
+    })[0];
+    if (mod) return { label: mod.name, slug: mod.category, modelId: mod.id };
+
+    cat = getCats().filter(function (c) {
+      return c.name.toLocaleLowerCase('tr').indexOf(q) > -1 || q.indexOf(c.slug) > -1;
+    })[0];
+    return cat ? { label: cat.name, slug: cat.slug, modelId: '' } : null;
+  }
+
+  function addBot(text) {
+    var m = text.match(/\[\[SEC:([^\]]+)\]\]/);
+    var clean = text.replace(/\[\[SEC:[^\]]+\]\]/g, '').trim();
+    var d = document.createElement('div');
+    d.className = 'vella-msg bot';
+    var p = document.createElement('span');
+    p.textContent = clean;
+    d.appendChild(p);
+    if (m) {
+      var pick = resolvePick(m[1].trim());
+      if (pick) {
+        var a = document.createElement('button');
+        a.type = 'button'; a.className = 'vella-action';
+        a.textContent = pick.label + ' için rezervasyona git';
+        a.addEventListener('click', function () { pickCar(pick.slug, pick.modelId); });
+        d.appendChild(a);
+      }
+    }
+    msgs.appendChild(d); scrollDown();
+    return clean;
+  }
+
+  function pickCar(slug, modelId) {
+    if (V && typeof V.closeModal === 'function') V.closeModal();
+    if (V && typeof V.selectCar === 'function') {
+      V.selectCar(slug, modelId);
+    } else {
+      var sel = document.getElementById('car');
+      if (sel) { sel.value = slug; sel.dispatchEvent(new Event('change')); }
+    }
+    var sec = document.getElementById('rezervasyon');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+    if (window.matchMedia('(max-width: 600px)').matches) open(false);
+  }
+
+  function typing(on) {
+    var t = document.getElementById('vella-typing');
+    if (on && !t) {
+      t = document.createElement('div');
+      t.id = 'vella-typing'; t.className = 'vella-msg bot typing';
+      t.innerHTML = '<i></i><i></i><i></i>';
+      msgs.appendChild(t); scrollDown();
+    } else if (!on && t) { t.remove(); }
+  }
+
+  function setStatus(online) {
+    aiOnline = online;
+    $('vella-status').innerHTML = '<i class="dot ' + (online ? 'on' : 'off') + '"></i> ' +
+      (online ? 'Gemini AI çevrimiçi' : 'Yerleşik asistan modu');
+  }
+
+  function checkStatus() {
+    if (aiOnline !== null) return;
+    fetch('/api/status').then(function (r) { return r.json(); })
+      .then(function (j) { setStatus(!!j.ai); })
+      .catch(function () { setStatus(false); });
+  }
+
+  /* ---------- Gönderim ---------- */
+  function send(text) {
+    text = (text || '').trim();
+    if (!text || busy) return;
+    busy = true;
+    chips.hidden = true;
+    addUser(text);
+    history.push({ role: 'user', text: text });
+    input.value = '';
+    typing(true);
+
+    askServer().then(function (reply) {
+      setStatus(true);
+      return reply;
+    }).catch(function () {
+      setStatus(false);
+      return localReply(text);
+    }).then(function (reply) {
+      return new Promise(function (r) { setTimeout(function () { r(reply); }, 350); });
+    }).then(function (reply) {
+      typing(false);
+      var shown = addBot(reply);
+      history.push({ role: 'bot', text: shown });
+      busy = false; input.focus();
+    });
+  }
+
+  function askServer() {
+    return fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history.slice(-10) })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('ai');
+      return r.json();
+    }).then(function (j) {
+      if (!j.reply) throw new Error('empty');
+      return j.reply;
+    });
+  }
+
+  $('vella-form').addEventListener('submit', function (e) { e.preventDefault(); send(input.value); });
+
+  /* ---------- Yedek (kural tabanlı) asistan ---------- */
+  function tl(n) { return Number(n).toLocaleString('tr-TR') + ' ₺'; }
+
+  function catPrice(slug, def) {
+    var c = getCats().filter(function (x) { return x.slug === slug; })[0];
+    return tl(c ? c.daily_price : def);
+  }
+
+  function recommend(text) {
+    var people = (text.match(/(\d+)\s*(kişi|kisi)/i) || [])[1];
+    var budget = (text.replace(/\./g, '').match(/(\d{3,5})\s*(₺|tl|lira)?/i) || [])[1];
+    people = people ? +people : 0; budget = budget ? +budget : 0;
+    var list = getCats().filter(function (c) {
+      return (!people || c.seats >= people) && (!budget || c.daily_price <= budget);
+    });
+    if (!list.length) {
+      return 'Bu kriterlere uyan bir araç bulamadım (en fazla 8 kişilik Aile & Minivan mevcut). Bütçeyi biraz artırmayı deneyebilir veya 0850 000 00 00 numaralı hattımızı arayabilirsiniz.';
+    }
+    var best = budget ? list[list.length - 1] : list[0];
+    return 'Kriterlerinize en uygun seçenek ' + best.name + ' (' + tl(best.daily_price) + '/gün). ' +
+      (list.length > 1 ? 'Alternatif olarak ' + list.filter(function (c) { return c !== best; }).map(function (c) { return c.name; }).slice(0, 2).join(' veya ') + ' da uygun. ' : '') +
+      'Dilerseniz hemen rezervasyona geçebilirsiniz. [[SEC:' + best.name + ']]';
+  }
+
+  function localReply(text) {
+    var t = text.toLocaleLowerCase('tr');
+    var has = function () { return Array.prototype.some.call(arguments, function (k) { return t.indexOf(k) > -1; }); };
+
+    if (has('merhaba', 'selam', 'hey', 'iyi günler')) return 'Merhaba! Size nasıl yardımcı olabilirim? 7 araç sınıfımız, modeller, fiyatlar veya rezervasyon hakkında soru sorabilirsiniz.';
+    if (/\d+\s*(kişi|kisi)/.test(t) || has('bütçe', 'butce', 'öner', 'oner', 'hangi araç', 'tavsiye')) return recommend(t);
+    if (has('hibrit', 'hybrid', 'corolla', 'c-hr')) return 'Hibrit Konfor sınıfımız günlük ' + catPrice('hibrit', 900) + '. Toyota Corolla Hybrid ve Toyota C-HR Hybrid modelleriyle düşük yakıt tüketimi sunar. [[SEC:Hibrit Konfor]]';
+    if (has('minivan', 'v-serisi', 'multivan', 'caravelle', 'kalabalık', 'grup', '7 kişi', '8 kişi')) return 'Kalabalık aileler ve gruplar için Aile & Minivan (8 kişilik, 5 bavul) günlük ' + catPrice('minivan', 1600) + '. Mercedes-Benz V-Serisi ve VW Multivan seçeneklerimiz var. [[SEC:Aile & Minivan]]';
+    if (has('elektrik', 'togg', 'e-tron')) return 'Elektrikli GT sınıfımız günlük ' + catPrice('elektrikli', 1750) + '. Audi e-tron GT ve Togg T10X V2 modelleriyle sıfır emisyonlu ve sessiz sürüş sunar. [[SEC:Elektrikli GT]]';
+    if (has('suv', 'aile', 'bagaj', 'velar', 'range rover', 'xc60', 'volvo')) return 'Aile ve tatil için Premium SUV ideal: Range Rover Velar ve Volvo XC60 modelleriyle geniş bagaj ve 5 kişilik konfor, günlük ' + catPrice('suv', 1450) + '. [[SEC:Premium SUV]]';
+    if (has('lüks', 'luks', 'cabrio', 'özel gün', 'aston', 'z4')) return 'Özel günler için Lüks Cabrio günlük ' + catPrice('luks', 3200) + ' (Aston Martin DBS Volante ve BMW Z4 sDrive30i, 2 kişilik). [[SEC:Lüks Cabrio]]';
+    if (has('ekonomik', 'ucuz', 'hatchback', 'civic', 'honda', 'clio', 'renault')) return 'En uygun fiyatlı sınıfımız Ekonomik Hatchback: Honda Civic 1.5 Hatchback ve Renault Clio 1.0 TCe, günlük ' + catPrice('ekonomik', 650) + '. [[SEC:Ekonomik Hatchback]]';
+    if (has('sedan', 'prestige', 's 400', 'mercedes', 'passat', 'superb')) return 'Prestige Sedan günlük ' + catPrice('sedan', 1100) + '. Mercedes-Benz S 400d, VW Passat ve Škoda Superb seçenekleriyle iş ve uzun yol için ideal. [[SEC:Prestige Sedan]]';
+    if (has('fiyat', 'ücret', 'ucret', 'kaç', 'ne kadar', 'tl')) {
+      return 'Günlük fiyatlarımız: ' + getCats().map(function (c) { return c.name + ' ' + tl(c.daily_price); }).join(', ') + '. Hafta sonu başlayan kiralamalarda %15 indirim var.';
+    }
+    if (has('indirim', 'kampanya', 'hafta sonu')) return 'Cumartesi veya Pazar başlayan kiralamalarda %15 indirim uygulanıyor. İlk rezervasyonda ek sürücü de ücretsiz.';
+    if (has('iptal', 'iade')) return 'Alış tarihinden 24 saat öncesine kadar iptal ücretsizdir. Rezervasyonlarınızı sayfanın altındaki "Rezervasyonlarım" bölümünden veya üstteki hesap simgesinden kodla iptal edebilirsiniz.';
+    if (has('ek sürücü', 'bebek', 'koltuk', 'kasko', 'ekstra', 'adrese')) return 'Ek hizmetler: ek sürücü 120 ₺/gün, bebek koltuğu 80 ₺/gün, tam kasko 250 ₺/gün, adrese teslimat tek sefer 300 ₺.';
+    if (has('ehliyet', 'yaş', 'yas', 'belge', 'depozito', 'kredi')) return 'Minimum yaş 21 ve en az 2 yıllık ehliyet gerekir. Kimlik ve kredi kartı ile teslim alınır. Kasko ve 7/24 yol yardımı dahildir.';
+    if (has('teslim', 'nokta', 'havalimanı', 'havalimani', 'şube', 'nerede')) return 'Teslim noktalarımız: İstanbul Havalimanı, Sabiha Gökçen, Ankara Esenboğa, İzmir Adnan Menderes, Antalya ve Bodrum Milas.';
+    if (has('iletişim', 'telefon', 'destek', 'yardım', 'yol yardımı')) return 'Destek hattımız 0850 000 00 00, e-posta destek@vellora.example. Yol yardımı 7/24 hizmet verir.';
+    if (has('rezervasyon', 'kirala')) return 'Rezervasyon için sayfadaki "Filomuz" kataloğundan model seçebilir veya doğrudan "Rezervasyon" formunu doldurabilirsiniz. Müsaitlik ve fiyat anında hesaplanır.';
+    if (has('teşekkür', 'sağ ol', 'sag ol')) return 'Rica ederim! Başka bir sorunuz olursa buradayım.';
+    return 'Bunu tam anlayamadım. Araç önerisi, 7 farklı sınıfımızdaki fiyatlar, iptal koşulları veya teslim noktaları hakkında sorabilirsiniz. Ya da 0850 000 00 00 hattımızı arayın.';
+  }
+})();
