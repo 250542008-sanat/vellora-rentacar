@@ -16,13 +16,14 @@ const crypto = require('crypto');
 
 const ROOT = __dirname;
 
-/* ---- .env okuyucu (dotenv gerektirmez) ---- */
+/* ---- .env okuyucu (hem rentacar-site/.env hem üst klasördeki .env okunur) ---- */
 (function loadEnv() {
-  const file = path.join(ROOT, '.env');
-  if (!fs.existsSync(file)) return;
-  fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line) => {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  [path.join(ROOT, '.env'), path.join(ROOT, '..', '.env')].forEach((file) => {
+    if (!fs.existsSync(file)) return;
+    fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line) => {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+      if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    });
   });
 })();
 
@@ -232,6 +233,7 @@ async function handleApi(req, res, url) {
     if (p === '/api/reservations/lookup') return sendJson(res, 200, store.lookup(body));
     if (p === '/api/reservations/mine') return sendJson(res, 200, store.mine(body.items));
     if (p === '/api/messages') return sendJson(res, 201, store.addMessage(body));
+    if (p === '/api/chat-log') return sendJson(res, 201, store.addChatLog(body));
     const mm = p.match(/^\/api\/reservations\/([A-Za-z0-9-]+)\/cancel$/);
     if (mm) return sendJson(res, 200, store.cancel({ code: mm[1], phone: body.phone }, false));
   }

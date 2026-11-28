@@ -303,6 +303,16 @@ function addMessage(b) {
   return { ok: true };
 }
 
+function addChatLog(b) {
+  const q = String((b && b.question) || '').trim().slice(0, 400);
+  const r = String((b && b.reply) || '').replace(/\[\[SEC:[^\]]*\]\]/g, '').trim().slice(0, 700);
+  if (q.length < 1 || r.length < 1) throw new ApiError(400, 'Geçersiz sohbet kaydı.');
+  const mode = b && b.mode === 'gemini' ? 'Gemini AI' : 'Vella Asistan';
+  const combined = ('Soru: ' + q + '  |  Yanıt: ' + r).slice(0, 1000);
+  db.prepare('INSERT INTO messages (name, phone, message) VALUES (?, ?, ?)').run('Vella Sohbet (' + mode + ')', 'Web Vitrini', combined);
+  return { ok: true };
+}
+
 /* ---------------- Yönetim (yalnızca yerel erişim) ---------------- */
 function adminOverview() {
   const today = todayStr();
@@ -448,7 +458,7 @@ function chatKnowledge() {
 
 module.exports = {
   ApiError, bootstrap, getCategories, getModels, getLocations, getExtras, availability, quote,
-  createReservation, lookup, mine, cancel, addMessage, adminOverview, setVehicleStatus,
+  createReservation, lookup, mine, cancel, addMessage, addChatLog, adminOverview, setVehicleStatus,
   addVehicle, updateCategoryPrice, deleteMessage, chatKnowledge,
   FREE_CANCEL_HOURS, WEEKEND_DISCOUNT
 };

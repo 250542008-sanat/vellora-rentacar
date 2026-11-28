@@ -174,6 +174,11 @@
       typing(false);
       var shown = addBot(reply);
       history.push({ role: 'bot', text: shown });
+      fetch('/api/chat-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: text, reply: shown, mode: aiOnline ? 'gemini' : 'local' })
+      }).catch(function () {});
       busy = false; input.focus();
     });
   }
