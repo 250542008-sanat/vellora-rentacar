@@ -1,0 +1,310 @@
+using Microsoft.Data.Sqlite;
+
+namespace Vellora.Core.Data;
+
+/// <summary>
+/// SQLite veritabanı bağlantı yöneticisi ve şema/tohum (seed) başlatıcısı.
+/// Web platformu (rentacar-site/data/vellora.db) mevcutsa aynı dosyayı paylaşır;
+/// bağımsız çalıştırıldığında kendi data/vellora.db dosyasını otomatik oluşturur.
+/// </summary>
+public sealed class VelloraDatabase
+{
+    public string DatabasePath { get; }
+    public string ConnectionString { get; }
+
+    public VelloraDatabase(string? explicitDbPath = null)
+    {
+        DatabasePath = ResolveDatabasePath(explicitDbPath);
+        var dir = Path.GetDirectoryName(DatabasePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        ConnectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = DatabasePath,
+            ForeignKeys = true
+        }.ToString();
+
+        EnsureSchemaAndSeed();
+    }
+
+    public SqliteConnection OpenConnection()
+    {
+        var conn = new SqliteConnection(ConnectionString);
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;";
+        cmd.ExecuteNonQuery();
+        return conn;
+    }
+
+    private static string ResolveDatabasePath(string? explicitPath)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitPath)) return Path.GetFullPath(explicitPath);
+
+        var envPath = Environment.GetEnvironmentVariable("VELLORA_DB");
+        if (!string.IsNullOrWhiteSpace(envPath)) return Path.GetFullPath(envPath);
+
+        // Çalışma dizininden yukarı doğru rentacar-site klasörünü ara (Web + Masaüstü ortak DB)
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (int i = 0; i < 6 && dir is not null; i++, dir = dir.Parent)
+        {
+            var webDir = Path.Combine(dir.FullName, "rentacar-site");
+            if (Directory.Exists(webDir))
+            {
+                return Path.Combine(webDir, "data", "vellora.db");
+            }
+        }
+
+        return Path.Combine(AppContext.BaseDirectory, "data", "vellora.db");
+    }
+
+    private void EnsureSchemaAndSeed()
+    {
+        using var conn = OpenConnection();
+        using (var schemaCmd = conn.CreateCommand())
+        {
+            schemaCmd.CommandText = """
+                CREATE TABLE IF NOT EXISTS locations (
+                  id    INTEGER PRIMARY KEY,
+                  name  TEXT NOT NULL UNIQUE,
+                  city  TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS categories (
+                  id           INTEGER PRIMARY KEY,
+                  slug         TEXT NOT NULL UNIQUE,
+                  name         TEXT NOT NULL UNIQUE,
+                  daily_price  INTEGER NOT NULL CHECK (daily_price > 0),
+                  seats        INTEGER NOT NULL,
+                  bags         INTEGER NOT NULL,
+                  transmission TEXT NOT NULL,
+                  fuel         TEXT NOT NULL,
+                  description  TEXT NOT NULL,
+                  image        TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS models (
+                  id           INTEGER PRIMARY KEY,
+                  category_id  INTEGER NOT NULL REFERENCES categories(id),
+                  name         TEXT NOT NULL UNIQUE,
+                  color        TEXT NOT NULL,
+                  image        TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS vehicles (
+                  id           INTEGER PRIMARY KEY,
+                  model_id     INTEGER NOT NULL REFERENCES models(id),
+                  location_id  INTEGER NOT NULL REFERENCES locations(id),
+                  plate        TEXT NOT NULL UNIQUE,
+                  year         INTEGER NOT NULL,
+                  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','maintenance'))
+                );
+
+                CREATE TABLE IF NOT EXISTS customers (
+                  id          INTEGER PRIMARY KEY,
+                  full_name   TEXT NOT NULL,
+                  phone       TEXT NOT NULL UNIQUE,
+                  email       TEXT,
+                  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE TABLE IF NOT EXISTS extras (
+                  id     INTEGER PRIMARY KEY,
+                  key    TEXT NOT NULL UNIQUE,
+                  name   TEXT NOT NULL,
+                  price  INTEGER NOT NULL,
+                  per    TEXT NOT NULL CHECK (per IN ('day','once'))
+                );
+
+                CREATE TABLE IF NOT EXISTS reservations (
+                  id               INTEGER PRIMARY KEY,
+                  code             TEXT NOT NULL UNIQUE,
+                  customer_id      INTEGER NOT NULL REFERENCES customers(id),
+                  vehicle_id       INTEGER NOT NULL REFERENCES vehicles(id),
+                  pickup_date      TEXT NOT NULL,
+                  dropoff_date     TEXT NOT NULL,
+                  days             INTEGER NOT NULL,
+                  daily_rate       INTEGER NOT NULL,
+                  extras_total     INTEGER NOT NULL,
+                  discount         INTEGER NOT NULL,
+                  total            INTEGER NOT NULL,
+                  delivery_address TEXT,
+                  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
+                  created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+                  cancelled_at     TEXT,
+                  CHECK (dropoff_date > pickup_date)
+                );
+
+                CREATE TABLE IF NOT EXISTS reservation_extras (
+                  reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+                  extra_id       INTEGER NOT NULL REFERENCES extras(id),
+                  price          INTEGER NOT NULL,
+                  PRIMARY KEY (reservation_id, extra_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS messages (
+                  id          INTEGER PRIMARY KEY,
+                  name        TEXT NOT NULL,
+                  phone       TEXT NOT NULL,
+                  message     TEXT NOT NULL,
+                  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_res_vehicle ON reservations (vehicle_id, status, pickup_date, dropoff_date);
+                CREATE INDEX IF NOT EXISTS idx_res_customer ON reservations (customer_id);
+                CREATE INDEX IF NOT EXISTS idx_veh_model ON vehicles (model_id, location_id);
+                """;
+            schemaCmd.ExecuteNonQuery();
+        }
+
+        using var countCmd = conn.CreateCommand();
+        countCmd.CommandText = "SELECT COUNT(*) FROM categories;";
+        var existing = Convert.ToInt32(countCmd.ExecuteScalar());
+        if (existing > 0) return;
+
+        SeedInitialData(conn);
+    }
+
+    private static void SeedInitialData(SqliteConnection conn)
+    {
+        var locations = new (string Name, string City)[]
+        {
+            ("İstanbul Havalimanı", "İstanbul"),
+            ("Sabiha Gökçen Havalimanı", "İstanbul"),
+            ("Ankara Esenboğa", "Ankara"),
+            ("İzmir Adnan Menderes", "İzmir"),
+            ("Antalya Havalimanı", "Antalya"),
+            ("Bodrum Milas", "Muğla")
+        };
+
+        var categories = new (string Slug, string Name, int Price, int Seats, int Bags, string Trans, string Fuel, string Desc, (string Model, string Color, string Img)[] Models)[]
+        {
+            ("ekonomik", "Ekonomik Hatchback", 650, 5, 2, "Manuel", "Benzin",
+                "Şehir içi için akıllı seçim. Düşük yakıt tüketimi, kolay park ve uygun fiyat.",
+                new[] { ("Honda Civic 1.5 Hatchback", "Beyaz", "images/economy.png"), ("Renault Clio 1.0 TCe", "Mavi", "images/models/hatch-blue.png") }),
+            ("hibrit", "Hibrit Konfor", 900, 5, 3, "Otomatik", "Hibrit",
+                "Benzinli motor ve elektrik desteğiyle düşük tüketim, sessiz şehir sürüşü.",
+                new[] { ("Toyota Corolla Hybrid", "Gümüş", "images/models/hybrid-sedan.png"), ("Toyota C-HR Hybrid", "Turuncu", "images/models/hybrid-crossover.png") }),
+            ("sedan", "Prestige Sedan", 1100, 5, 3, "Otomatik", "Dizel",
+                "İş seyahatleri ve uzun yollar için konforlu, sessiz ve geniş iç hacimli sedan.",
+                new[] { ("Mercedes-Benz S 400d", "Zümrüt Siyah", "images/hero-sedan.png"), ("Volkswagen Passat 1.6 TDI", "Beyaz", "images/models/sedan-silver.png"), ("Škoda Superb 2.0 TDI", "Kahve", "images/models/sedan-green.png") }),
+            ("suv", "Premium SUV", 1450, 5, 4, "Otomatik", "Dizel",
+                "Aile ve tatil için geniş bagaj, yüksek sürüş konumu ve her yola uygun yapı.",
+                new[] { ("Range Rover Velar D200", "Antrasit Gri", "images/suv.png"), ("Volvo XC60 D4", "Bronz", "images/models/suv-white.png") }),
+            ("minivan", "Aile & Minivan", 1600, 8, 5, "Otomatik", "Dizel",
+                "8 kişiye kadar yolcu ve geniş bagaj. Kalabalık aileler ve grup transferleri için ideal.",
+                new[] { ("Mercedes-Benz V-Serisi 250d", "Siyah", "images/models/minivan-grey.png"), ("Volkswagen Multivan 2.0 TDI", "Beyaz", "images/models/minivan-white.png") }),
+            ("elektrikli", "Elektrikli GT", 1750, 5, 3, "Otomatik", "Elektrik",
+                "Sıfır emisyon, sessiz sürüş ve hızlı şarj desteği ile geleceğin yolculuğu.",
+                new[] { ("Audi e-tron GT", "Gümüş", "images/electric.png"), ("Togg T10X V2", "Oltu Siyahı", "images/models/electric-suv.png") }),
+            ("luks", "Lüks Cabrio", 3200, 2, 1, "Otomatik", "Benzin",
+                "Özel günler ve unutulmaz yolculuklar için üstü açılabilir lüks coupe.",
+                new[] { ("Aston Martin DBS Volante", "Kırmızı", "images/luxury.png"), ("BMW Z4 sDrive30i", "Gri", "images/models/convertible-silver.png") })
+        };
+
+        var extras = new (string Key, string Name, int Price, string Per)[]
+        {
+            ("driver", "Ek sürücü", 120, "day"),
+            ("seat", "Bebek koltuğu", 80, "day"),
+            ("full", "Tam kasko", 250, "day"),
+            ("delivery", "Adrese teslimat", 300, "once")
+        };
+
+        using var tx = conn.BeginTransaction();
+        foreach (var loc in locations)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT INTO locations (name, city) VALUES ($n, $c);";
+            cmd.Parameters.AddWithValue("$n", loc.Name);
+            cmd.Parameters.AddWithValue("$c", loc.City);
+            cmd.ExecuteNonQuery();
+        }
+
+        var modelRows = new List<(int ModelId, string Slug)>();
+        foreach (var c in categories)
+        {
+            int catId;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    INSERT INTO categories (slug, name, daily_price, seats, bags, transmission, fuel, description, image)
+                    VALUES ($s, $n, $p, $se, $b, $t, $f, $d, $i);
+                    SELECT last_insert_rowid();
+                    """;
+                cmd.Parameters.AddWithValue("$s", c.Slug);
+                cmd.Parameters.AddWithValue("$n", c.Name);
+                cmd.Parameters.AddWithValue("$p", c.Price);
+                cmd.Parameters.AddWithValue("$se", c.Seats);
+                cmd.Parameters.AddWithValue("$b", c.Bags);
+                cmd.Parameters.AddWithValue("$t", c.Trans);
+                cmd.Parameters.AddWithValue("$f", c.Fuel);
+                cmd.Parameters.AddWithValue("$d", c.Desc);
+                cmd.Parameters.AddWithValue("$i", c.Models[0].Img);
+                catId = Convert.ToInt32(cmd.ExecuteScalar());
+            }
+
+            foreach (var m in c.Models)
+            {
+                using var mCmd = conn.CreateCommand();
+                mCmd.Transaction = tx;
+                mCmd.CommandText = """
+                    INSERT INTO models (category_id, name, color, image)
+                    VALUES ($cid, $n, $co, $i);
+                    SELECT last_insert_rowid();
+                    """;
+                mCmd.Parameters.AddWithValue("$cid", catId);
+                mCmd.Parameters.AddWithValue("$n", m.Model);
+                mCmd.Parameters.AddWithValue("$co", m.Color);
+                mCmd.Parameters.AddWithValue("$i", m.Img);
+                modelRows.Add((Convert.ToInt32(mCmd.ExecuteScalar()), c.Slug));
+            }
+        }
+
+        foreach (var ex in extras)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT INTO extras (key, name, price, per) VALUES ($k, $n, $p, $pe);";
+            cmd.Parameters.AddWithValue("$k", ex.Key);
+            cmd.Parameters.AddWithValue("$n", ex.Name);
+            cmd.Parameters.AddWithValue("$p", ex.Price);
+            cmd.Parameters.AddWithValue("$pe", ex.Per);
+            cmd.ExecuteNonQuery();
+        }
+
+        int seq = 0;
+        void AddVeh(int modelId, int locIdx, string status)
+        {
+            seq++;
+            using var vCmd = conn.CreateCommand();
+            vCmd.Transaction = tx;
+            vCmd.CommandText = "INSERT INTO vehicles (model_id, location_id, plate, year, status) VALUES ($m, $l, $p, $y, $s);";
+            vCmd.Parameters.AddWithValue("$m", modelId);
+            vCmd.Parameters.AddWithValue("$l", locIdx + 1);
+            vCmd.Parameters.AddWithValue("$p", $"23 VLR {100 + seq}");
+            vCmd.Parameters.AddWithValue("$y", 2023 + (seq % 3));
+            vCmd.Parameters.AddWithValue("$s", status);
+            vCmd.ExecuteNonQuery();
+        }
+
+        for (int li = 0; li < locations.Length; li++)
+        {
+            foreach (var m in modelRows)
+            {
+                AddVeh(m.ModelId, li, li == 4 && m.Slug == "elektrikli" ? "maintenance" : "active");
+            }
+        }
+
+        foreach (var li in new[] { 0, 1 })
+        {
+            foreach (var m in modelRows.Where(x => x.Slug is "ekonomik" or "hibrit" or "sedan"))
+            {
+                AddVeh(m.ModelId, li, "active");
+            }
+        }
+
+        tx.Commit();
+    }
+}
