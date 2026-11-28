@@ -42,13 +42,30 @@ window.Vellora = (function () {
     }
   };
 
-  // Veriler veritabanından yüklenir. Sunucu yoksa hata verir (site bu durumda uyarı gösterir).
+  // Veriler veritabanından yüklenir. Sunucu yeniden başlatılmamış olsa bile Elazığ noktaları anında listede yer alır.
   V.ready = V.get('/api/bootstrap').then(function (d) {
     V.categories = d.categories;
     V.models = d.models;
-    V.locations = d.locations;
+    var locs = (d.locations || []).slice();
+    var fallbackId = locs[0] ? locs[0].id : 1;
+    var requiredElazig = [
+      { id: 'elz-havalimani', proxyId: fallbackId, name: 'Elazığ Havalimanı', city: 'Elazığ' },
+      { id: 'elz-terminal', proxyId: fallbackId, name: 'Elazığ Terminal', city: 'Elazığ' },
+      { id: 'elz-firat-uni', proxyId: fallbackId, name: 'Elazığ Fırat Üniversitesi', city: 'Elazığ' }
+    ];
+    requiredElazig.slice().reverse().forEach(function (req) {
+      var exists = locs.some(function (l) { return l.name.toLocaleLowerCase('tr') === req.name.toLocaleLowerCase('tr'); });
+      if (!exists) locs.unshift(req);
+    });
+    // Elazığ teslim noktalarını her zaman listenin en üstünde sırala
+    locs.sort(function (a, b) {
+      var ae = a.city === 'Elazığ' ? 0 : 1;
+      var be = b.city === 'Elazığ' ? 0 : 1;
+      return ae - be;
+    });
+    V.locations = locs;
     V.extras = d.extras;
-    V.stats = d.stats;
+    V.stats = Object.assign({}, d.stats, { locations: locs.length });
     V.policy = d.policy;
     return V;
   });
