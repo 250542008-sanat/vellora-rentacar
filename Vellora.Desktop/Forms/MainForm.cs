@@ -1,9 +1,11 @@
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraTab;
 using Vellora.Core.Abstractions;
@@ -25,6 +27,14 @@ public sealed class MainForm : XtraForm
     private readonly RentalService _service;
     private readonly IAiAssistantService _ai;
 
+    // Bölücüler (ekran açıldıktan sonra tam genişlik oranıyla ayarlanır)
+    private SplitContainer _splitDash = null!;
+    private SplitContainer _splitRes = null!;
+    private SplitContainer _splitVeh = null!;
+    private SplitContainer _splitCatMain = null!;
+    private SplitContainer _splitMod = null!;
+    private SplitContainer _splitCust = null!;
+
     // Dashboard KPI etiketleri ve tabloları
     private LabelControl _kpiTotal = null!;
     private LabelControl _kpiAvail = null!;
@@ -33,7 +43,9 @@ public sealed class MainForm : XtraForm
     private LabelControl _kpiActiveRes = null!;
     private LabelControl _kpiRevenue = null!;
     private GridControl _gridCatSummary = null!;
+    private GridView _viewCatSummary = null!;
     private GridControl _gridRecentRes = null!;
+    private GridView _viewRecentRes = null!;
 
     // Rezervasyon sekmesi kontrolleri
     private TextEdit _resName = null!;
@@ -112,10 +124,48 @@ public sealed class MainForm : XtraForm
         tabs.TabPages.Add(BuildCustomersTab());
         tabs.TabPages.Add(BuildAiAssistantTab());
 
+        // Sekme değiştiğinde o sekmedeki SplitContainer genişliğini koru
+        tabs.SelectedPageChanged += (_, _) => ApplySplitterWidths();
+
         Controls.Add(tabs);
         Controls.Add(header);
 
         Load += (_, _) => RefreshAllData();
+        Shown += (_, _) => ApplySplitterWidths();
+    }
+
+    private void ApplySplitterWidths()
+    {
+        SafeSplit(_splitDash, 500);
+        SafeSplit(_splitRes, 395);
+        SafeSplit(_splitVeh, 365);
+        SafeSplit(_splitCatMain, 260);
+        SafeSplit(_splitMod, 355);
+        SafeSplit(_splitCust, 355);
+    }
+
+    private static void SafeSplit(SplitContainer? sc, int distance)
+    {
+        if (sc is null) return;
+        int total = sc.Orientation == Orientation.Vertical ? sc.Width : sc.Height;
+        if (total > distance + 150) sc.SplitterDistance = distance;
+    }
+
+    private static void ConfigureColumns(GridView view, params (string Field, string Caption, int Width)[] cols)
+    {
+        view.Columns.Clear();
+        for (int i = 0; i < cols.Length; i++)
+        {
+            var c = new GridColumn
+            {
+                FieldName = cols[i].Field,
+                Caption = cols[i].Caption,
+                VisibleIndex = i,
+                Visible = true,
+                Width = cols[i].Width
+            };
+            view.Columns.Add(c);
+        }
     }
 
     private PanelControl BuildHeaderBar(string adminUser)
@@ -199,20 +249,35 @@ public sealed class MainForm : XtraForm
         kpiGrid.Controls.Add(c5, 4, 0);
         kpiGrid.Controls.Add(c6, 5, 0);
 
-        var bottom = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterDistance = 540 };
+        _splitDash = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, FixedPanel = FixedPanel.Panel1 };
         var grpCat = new GroupControl { Text = "Araç Sınıfı Bazlı Filo ve Ciro Özeti", Dock = DockStyle.Fill };
-        (_gridCatSummary, _) = UiFactory.CreateGrid(showFindPanel: false);
+        (_gridCatSummary, _viewCatSummary) = UiFactory.CreateGrid(showFindPanel: false);
+        ConfigureColumns(_viewCatSummary,
+            ("CategoryName", "Araç Sınıfı", 150),
+            ("DailyPrice", "Günlük (₺)", 95),
+            ("ActiveVehicles", "Aktif Araç", 85),
+            ("ReservationCount", "Rez. Adet", 85),
+            ("Revenue", "Ciro (₺)", 105));
         grpCat.Controls.Add(_gridCatSummary);
 
         var grpRec = new GroupControl { Text = "Son Rezervasyon Hareketleri", Dock = DockStyle.Fill };
-        (_gridRecentRes, _) = UiFactory.CreateGrid(showFindPanel: false);
+        (_gridRecentRes, _viewRecentRes) = UiFactory.CreateGrid(showFindPanel: false);
+        ConfigureColumns(_viewRecentRes,
+            ("Code", "Kod", 95),
+            ("StatusDisplay", "Durum", 85),
+            ("CustomerName", "Müşteri", 130),
+            ("Plate", "Plaka", 95),
+            ("ModelName", "Model", 145),
+            ("PickupDate", "Alış", 90),
+            ("Days", "Gün", 55),
+            ("Total", "Toplam (₺)", 95));
         grpRec.Controls.Add(_gridRecentRes);
 
-        bottom.Panel1.Controls.Add(grpCat);
-        bottom.Panel2.Controls.Add(grpRec);
+        _splitDash.Panel1.Controls.Add(grpCat);
+        _splitDash.Panel2.Controls.Add(grpRec);
 
         root.Controls.Add(kpiGrid, 0, 0);
-        root.Controls.Add(bottom, 0, 1);
+        root.Controls.Add(_splitDash, 0, 1);
         page.Controls.Add(root);
         return page;
     }
@@ -220,8 +285,8 @@ public sealed class MainForm : XtraForm
     /* ==================== 2. REZERVASYON & KİRALAMA ==================== */
     private XtraTabPage BuildReservationsTab()
     {
-        var page = new XtraTabPage { Text = "Rezervasyon & Kiralama" };
-        var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 420, Padding = new Padding(10) };
+        var page = new XtraTabPage { Text = "Rezervasyon && Kiralama" };
+        _splitRes = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
         var grpForm = new GroupControl { Text = "Yeni Kiralama / Rezervasyon Oluştur", Dock = DockStyle.Fill };
         var formStack = new FlowLayoutPanel
@@ -233,50 +298,49 @@ public sealed class MainForm : XtraForm
             Padding = new Padding(10)
         };
 
-        _resName = new TextEdit { Width = 365 };
-        _resPhone = new TextEdit { Width = 365 };
+        _resName = new TextEdit { Width = 345 };
+        _resPhone = new TextEdit { Width = 345 };
         _resPhone.Properties.NullValuePrompt = "05xx xxx xx xx";
-        _resEmail = new TextEdit { Width = 365 };
+        _resEmail = new TextEdit { Width = 345 };
 
-        _resLocation = new LookUpEdit { Width = 365 };
+        _resLocation = new LookUpEdit { Width = 345 };
         _resLocation.Properties.DisplayMember = "Name";
         _resLocation.Properties.ValueMember = "Id";
         _resLocation.Properties.NullText = "Teslim şubesi seçin";
 
-        _resCategory = new LookUpEdit { Width = 365 };
+        _resCategory = new LookUpEdit { Width = 345 };
         _resCategory.Properties.DisplayMember = "DisplaySummary";
         _resCategory.Properties.ValueMember = "Id";
         _resCategory.Properties.NullText = "Araç sınıfı seçin";
 
-        _resModel = new LookUpEdit { Width = 365 };
+        _resModel = new LookUpEdit { Width = 345 };
         _resModel.Properties.DisplayMember = "DisplaySummary";
         _resModel.Properties.ValueMember = "Id";
         _resModel.Properties.NullText = "Fark etmez (sınıftan herhangi bir model)";
 
-        _resPickup = new DateEdit { Width = 365, DateTime = DateTime.Today.AddDays(1) };
-        _resDropoff = new DateEdit { Width = 365, DateTime = DateTime.Today.AddDays(4) };
+        _resPickup = new DateEdit { Width = 345, DateTime = DateTime.Today.AddDays(1) };
+        _resDropoff = new DateEdit { Width = 345, DateTime = DateTime.Today.AddDays(4) };
 
-        _chkDriver = new CheckEdit { Text = "Ek Sürücü (+120 ₺/gün · ilk kiralamada ücretsiz)", Width = 365 };
-        _chkSeat = new CheckEdit { Text = "Bebek Koltuğu (+80 ₺/gün)", Width = 365 };
-        _chkFull = new CheckEdit { Text = "Tam Kasko (+250 ₺/gün)", Width = 365 };
-        _chkDelivery = new CheckEdit { Text = "Adrese Teslimat (+300 ₺ tek sefer)", Width = 365 };
-        _resAddress = new TextEdit { Width = 365, Enabled = false };
+        _chkDriver = new CheckEdit { Text = "Ek Sürücü (+120 ₺/gün · ilk kiralamada ücretsiz)", Width = 345 };
+        _chkSeat = new CheckEdit { Text = "Bebek Koltuğu (+80 ₺/gün)", Width = 345 };
+        _chkFull = new CheckEdit { Text = "Tam Kasko (+250 ₺/gün)", Width = 345 };
+        _chkDelivery = new CheckEdit { Text = "Adrese Teslimat (+300 ₺ tek sefer)", Width = 345 };
+        _resAddress = new TextEdit { Width = 345, Enabled = false };
         _resAddress.Properties.NullValuePrompt = "Açık teslimat adresi";
 
-        _lblAvailInfo = new LabelControl { Text = "Şube, sınıf ve tarih seçerek müsaitliği görüntüleyin.", AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 365 };
+        _lblAvailInfo = new LabelControl { Text = "Şube, sınıf ve tarih seçerek müsaitliği görüntüleyin.", AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 345 };
         _lblAvailInfo.Appearance.ForeColor = UiFactory.AccentCyan;
         _lblAvailInfo.Appearance.Options.UseForeColor = true;
 
-        _lblQuoteInfo = new LabelControl { Text = "Toplam Tutar: –", AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 365 };
+        _lblQuoteInfo = new LabelControl { Text = "Toplam Tutar: –", AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 345 };
         _lblQuoteInfo.Appearance.ForeColor = UiFactory.AccentTeal;
-        _lblQuoteInfo.Appearance.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+        _lblQuoteInfo.Appearance.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         _lblQuoteInfo.Appearance.Options.UseForeColor = true;
         _lblQuoteInfo.Appearance.Options.UseFont = true;
 
-        var btnCreateRes = UiFactory.CreateButton("Rezervasyonu Onayla ve Kaydet", UiFactory.AccentTeal, 365);
+        var btnCreateRes = UiFactory.CreateButton("Rezervasyonu Onayla ve Kaydet", UiFactory.AccentTeal, 345);
         btnCreateRes.Click += OnCreateReservationClick;
 
-        // Olay bağlantıları
         _resCategory.EditValueChanged += (_, _) => { BindReservationModelFilter(); UpdateLiveQuoteAndAvailability(); };
         _resLocation.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
         _resModel.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
@@ -308,69 +372,82 @@ public sealed class MainForm : XtraForm
 
         var grpList = new GroupControl { Text = "Kayıtlı Rezervasyonlar (Web + Masaüstü Ortak)", Dock = DockStyle.Fill };
         (_gridReservations, _viewReservations) = UiFactory.CreateGrid();
-        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, Padding = new Padding(6) };
+        ConfigureColumns(_viewReservations,
+            ("Code", "Kod", 95),
+            ("StatusDisplay", "Durum", 85),
+            ("CustomerName", "Müşteri", 130),
+            ("CustomerPhone", "Telefon", 105),
+            ("Plate", "Plaka", 95),
+            ("ModelName", "Model", 145),
+            ("LocationName", "Teslim Şubesi", 135),
+            ("PickupDate", "Alış", 90),
+            ("DropoffDate", "İade", 90),
+            ("Days", "Gün", 55),
+            ("Total", "Toplam (₺)", 95));
 
-        var btnCancelRes = UiFactory.CreateButton("Seçili Rezervasyonu İptal Et", UiFactory.DangerRed, 220);
+        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
+
+        var btnCancelRes = UiFactory.CreateButton("Seçili Rezervasyonu İptal Et", UiFactory.DangerRed, 205);
         btnCancelRes.Click += OnCancelReservationClick;
 
-        var btnContract = UiFactory.CreateButton("Sözleşme Özeti Göster", null, 185);
+        var btnContract = UiFactory.CreateButton("Sözleşme Özeti Göster", UiFactory.AccentTeal, 180);
         btnContract.Click += OnShowContractSummaryClick;
 
-        var btnPrint = UiFactory.CreateButton("Baskı Önizleme", null, 150);
+        var btnPrint = UiFactory.CreateButton("Baskı Önizleme", null, 145);
         btnPrint.Click += (_, _) => _gridReservations.ShowRibbonPrintPreview();
 
-        var btnExport = UiFactory.CreateButton("Excel / PDF Aktar", null, 160);
+        var btnExport = UiFactory.CreateButton("Excel / PDF Aktar", null, 155);
         btnExport.Click += (_, _) => UiFactory.ExportGridToExcel(_gridReservations, "Vellora_Rezervasyonlar.xlsx");
 
         actionBar.Controls.AddRange(new Control[] { btnCancelRes, btnContract, btnPrint, btnExport });
         grpList.Controls.Add(_gridReservations);
         grpList.Controls.Add(actionBar);
 
-        split.Panel1.Controls.Add(grpForm);
-        split.Panel2.Controls.Add(grpList);
-        page.Controls.Add(split);
+        _splitRes.Panel1.Controls.Add(grpForm);
+        _splitRes.Panel2.Controls.Add(grpList);
+        page.Controls.Add(_splitRes);
         return page;
     }
 
     /* ==================== 3. FİLO & ARAÇ YÖNETİMİ (TAM CRUD) ==================== */
     private XtraTabPage BuildVehiclesTab()
     {
-        var page = new XtraTabPage { Text = "Filo & Araçlar (CRUD)" };
-        var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 380, Padding = new Padding(10) };
+        var page = new XtraTabPage { Text = "Filo && Araçlar (CRUD)" };
+        _splitVeh = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
         var grpEdit = new GroupControl { Text = "Araç Ekle / Güncelle / Sil", Dock = DockStyle.Fill };
         var stack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(10) };
 
-        _vehModel = new LookUpEdit { Width = 330 };
+        _vehModel = new LookUpEdit { Width = 320 };
         _vehModel.Properties.DisplayMember = "DisplaySummary";
         _vehModel.Properties.ValueMember = "Id";
 
-        _vehLocation = new LookUpEdit { Width = 330 };
+        _vehLocation = new LookUpEdit { Width = 320 };
         _vehLocation.Properties.DisplayMember = "Name";
         _vehLocation.Properties.ValueMember = "Id";
 
-        _vehPlate = new TextEdit { Width = 330 };
+        _vehPlate = new TextEdit { Width = 320 };
         _vehPlate.Properties.NullValuePrompt = "23 VLR 250";
-        _vehYear = new SpinEdit { Width = 330, Value = 2025 };
+        _vehYear = new SpinEdit { Width = 320, Value = 2025 };
         _vehYear.Properties.MinValue = 2018;
         _vehYear.Properties.MaxValue = 2027;
         _vehYear.Properties.IsFloatValue = false;
 
-        _vehStatus = new ComboBoxEdit { Width = 330 };
+        _vehStatus = new ComboBoxEdit { Width = 320 };
         _vehStatus.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
         _vehStatus.Properties.Items.AddRange(new[] { "Aktif", "Bakımda" });
         _vehStatus.SelectedIndex = 0;
 
-        var btnAdd = UiFactory.CreateButton("Yeni Araç Ekle", UiFactory.AccentTeal, 330);
+        var btnAdd = UiFactory.CreateButton("Yeni Araç Ekle", UiFactory.AccentTeal, 320);
         btnAdd.Click += OnVehicleAddClick;
 
-        var btnUpdate = UiFactory.CreateButton("Seçili Aracı Güncelle", null, 330);
+        var btnUpdate = UiFactory.CreateButton("Seçili Aracı Güncelle", null, 320);
         btnUpdate.Click += OnVehicleUpdateClick;
 
-        var btnDelete = UiFactory.CreateButton("Seçili Aracı Sil", UiFactory.DangerRed, 330);
+        var btnDelete = UiFactory.CreateButton("Seçili Aracı Sil", UiFactory.DangerRed, 320);
         btnDelete.Click += OnVehicleDeleteClick;
 
-        var btnClear = UiFactory.CreateButton("Formu Temizle", null, 330);
+        var btnClear = UiFactory.CreateButton("Formu Temizle", null, 320);
         btnClear.Click += (_, _) => ClearVehicleForm();
 
         AddField(stack, "Araç Modeli", _vehModel);
@@ -383,6 +460,16 @@ public sealed class MainForm : XtraForm
 
         var grpGrid = new GroupControl { Text = "Filo Araç Listesi (Satıra tıklayarak düzenleyebilirsiniz)", Dock = DockStyle.Fill };
         (_gridVehicles, _viewVehicles) = UiFactory.CreateGrid();
+        ConfigureColumns(_viewVehicles,
+            ("Plate", "Plaka", 105),
+            ("CategoryName", "Araç Sınıfı", 135),
+            ("ModelName", "Model", 170),
+            ("Color", "Renk", 95),
+            ("Year", "Yıl", 65),
+            ("LocationName", "Bulunduğu Şube", 155),
+            ("DailyPrice", "Günlük (₺)", 95),
+            ("StatusDisplay", "Durum", 115));
+
         _viewVehicles.FocusedRowChanged += (_, _) =>
         {
             if (_viewVehicles.GetFocusedRow() is Vehicle v)
@@ -396,7 +483,7 @@ public sealed class MainForm : XtraForm
             }
         };
 
-        var vBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(6) };
+        var vBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
         var btnExportVeh = UiFactory.CreateButton("Filo Listesini Excel / PDF Aktar", null, 240);
         btnExportVeh.Click += (_, _) => UiFactory.ExportGridToExcel(_gridVehicles, "Vellora_Filo.xlsx");
         vBar.Controls.Add(btnExportVeh);
@@ -404,21 +491,31 @@ public sealed class MainForm : XtraForm
         grpGrid.Controls.Add(_gridVehicles);
         grpGrid.Controls.Add(vBar);
 
-        split.Panel1.Controls.Add(grpEdit);
-        split.Panel2.Controls.Add(grpGrid);
-        page.Controls.Add(split);
+        _splitVeh.Panel1.Controls.Add(grpEdit);
+        _splitVeh.Panel2.Controls.Add(grpGrid);
+        page.Controls.Add(_splitVeh);
         return page;
     }
 
     /* ==================== 4. SINIFLAR & MODELLER ==================== */
     private XtraTabPage BuildCatalogTab()
     {
-        var page = new XtraTabPage { Text = "Sınıflar & Modeller" };
-        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 280, Padding = new Padding(10) };
+        var page = new XtraTabPage { Text = "Sınıflar && Modeller" };
+        _splitCatMain = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
         var grpCat = new GroupControl { Text = "Araç Sınıfları ve Günlük Fiyat Yönetimi", Dock = DockStyle.Fill };
         (_gridCategories, _viewCategories) = UiFactory.CreateGrid(showFindPanel: false);
-        var catBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, Padding = new Padding(6) };
+        ConfigureColumns(_viewCategories,
+            ("Name", "Sınıf Adı", 160),
+            ("DailyPrice", "Günlük Fiyat (₺)", 110),
+            ("Seats", "Koltuk", 70),
+            ("Bags", "Bavul", 70),
+            ("Transmission", "Vites", 95),
+            ("Fuel", "Yakıt", 95),
+            ("ActiveFleetCount", "Aktif Filo", 90),
+            ("Description", "Açıklama", 320));
+
+        var catBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
         _catDailyPrice = new SpinEdit { Width = 140, Value = 1000 };
         _catDailyPrice.Properties.MinValue = 100;
         _catDailyPrice.Properties.MaxValue = 50000;
@@ -439,21 +536,21 @@ public sealed class MainForm : XtraForm
         grpCat.Controls.Add(catBar);
 
         var grpMod = new GroupControl { Text = "Araç Modelleri (CRUD)", Dock = DockStyle.Fill };
-        var modSplit = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 360 };
+        _splitMod = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
         var modStack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8) };
 
-        _modCategory = new LookUpEdit { Width = 320 };
+        _modCategory = new LookUpEdit { Width = 315 };
         _modCategory.Properties.DisplayMember = "Name";
         _modCategory.Properties.ValueMember = "Id";
-        _modName = new TextEdit { Width = 320 };
-        _modColor = new TextEdit { Width = 320 };
-        _modImage = new TextEdit { Width = 320, Text = "images/hero-sedan.png" };
+        _modName = new TextEdit { Width = 315 };
+        _modColor = new TextEdit { Width = 315 };
+        _modImage = new TextEdit { Width = 315, Text = "images/hero-sedan.png" };
 
-        var btnModAdd = UiFactory.CreateButton("Yeni Model Ekle", UiFactory.AccentTeal, 320);
+        var btnModAdd = UiFactory.CreateButton("Yeni Model Ekle", UiFactory.AccentTeal, 315);
         btnModAdd.Click += OnModelAddClick;
-        var btnModUpd = UiFactory.CreateButton("Seçili Modeli Güncelle", null, 320);
+        var btnModUpd = UiFactory.CreateButton("Seçili Modeli Güncelle", null, 315);
         btnModUpd.Click += OnModelUpdateClick;
-        var btnModDel = UiFactory.CreateButton("Seçili Modeli Sil", UiFactory.DangerRed, 320);
+        var btnModDel = UiFactory.CreateButton("Seçili Modeli Sil", UiFactory.DangerRed, 315);
         btnModDel.Click += OnModelDeleteClick;
 
         AddField(modStack, "Araç Sınıfı", _modCategory);
@@ -463,6 +560,14 @@ public sealed class MainForm : XtraForm
         modStack.Controls.AddRange(new Control[] { btnModAdd, btnModUpd, btnModDel });
 
         (_gridModels, _viewModels) = UiFactory.CreateGrid();
+        ConfigureColumns(_viewModels,
+            ("CategoryName", "Araç Sınıfı", 145),
+            ("Name", "Model Adı", 190),
+            ("Color", "Renk", 110),
+            ("DailyPrice", "Günlük (₺)", 100),
+            ("ActiveFleetCount", "Aktif Araç", 90),
+            ("Image", "Görsel Yolu", 210));
+
         _viewModels.FocusedRowChanged += (_, _) =>
         {
             if (_viewModels.GetFocusedRow() is CarModel m)
@@ -475,13 +580,13 @@ public sealed class MainForm : XtraForm
             }
         };
 
-        modSplit.Panel1.Controls.Add(modStack);
-        modSplit.Panel2.Controls.Add(_gridModels);
-        grpMod.Controls.Add(modSplit);
+        _splitMod.Panel1.Controls.Add(modStack);
+        _splitMod.Panel2.Controls.Add(_gridModels);
+        grpMod.Controls.Add(_splitMod);
 
-        split.Panel1.Controls.Add(grpCat);
-        split.Panel2.Controls.Add(grpMod);
-        page.Controls.Add(split);
+        _splitCatMain.Panel1.Controls.Add(grpCat);
+        _splitCatMain.Panel2.Controls.Add(grpMod);
+        page.Controls.Add(_splitCatMain);
         return page;
     }
 
@@ -489,20 +594,20 @@ public sealed class MainForm : XtraForm
     private XtraTabPage BuildCustomersTab()
     {
         var page = new XtraTabPage { Text = "Müşteriler (CRUD)" };
-        var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 370, Padding = new Padding(10) };
+        _splitCust = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
         var grpForm = new GroupControl { Text = "Müşteri Kartı (Ekle / Güncelle / Sil)", Dock = DockStyle.Fill };
         var stack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(10) };
 
-        _custName = new TextEdit { Width = 320 };
-        _custPhone = new TextEdit { Width = 320 };
-        _custEmail = new TextEdit { Width = 320 };
+        _custName = new TextEdit { Width = 315 };
+        _custPhone = new TextEdit { Width = 315 };
+        _custEmail = new TextEdit { Width = 315 };
 
-        var btnAdd = UiFactory.CreateButton("Yeni Müşteri Ekle", UiFactory.AccentTeal, 320);
+        var btnAdd = UiFactory.CreateButton("Yeni Müşteri Ekle", UiFactory.AccentTeal, 315);
         btnAdd.Click += OnCustomerAddClick;
-        var btnUpd = UiFactory.CreateButton("Seçili Müşteriyi Güncelle", null, 320);
+        var btnUpd = UiFactory.CreateButton("Seçili Müşteriyi Güncelle", null, 315);
         btnUpd.Click += OnCustomerUpdateClick;
-        var btnDel = UiFactory.CreateButton("Seçili Müşteriyi Sil", UiFactory.DangerRed, 320);
+        var btnDel = UiFactory.CreateButton("Seçili Müşteriyi Sil", UiFactory.DangerRed, 315);
         btnDel.Click += OnCustomerDeleteClick;
 
         AddField(stack, "Ad Soyad", _custName);
@@ -513,6 +618,15 @@ public sealed class MainForm : XtraForm
 
         var grpList = new GroupControl { Text = "Kayıtlı Müşteriler ve Harcama Özeti", Dock = DockStyle.Fill };
         (_gridCustomers, _viewCustomers) = UiFactory.CreateGrid();
+        ConfigureColumns(_viewCustomers,
+            ("FullName", "Ad Soyad", 180),
+            ("Phone", "Cep Telefonu", 130),
+            ("Email", "E-posta", 180),
+            ("TotalBookings", "Toplam Rez.", 95),
+            ("ActiveBookings", "Aktif Rez.", 95),
+            ("TotalSpent", "Aktif Harcama (₺)", 125),
+            ("CreatedAt", "Kayıt Tarihi", 145));
+
         _viewCustomers.FocusedRowChanged += (_, _) =>
         {
             if (_viewCustomers.GetFocusedRow() is Customer c)
@@ -525,9 +639,9 @@ public sealed class MainForm : XtraForm
         };
         grpList.Controls.Add(_gridCustomers);
 
-        split.Panel1.Controls.Add(grpForm);
-        split.Panel2.Controls.Add(grpList);
-        page.Controls.Add(split);
+        _splitCust.Panel1.Controls.Add(grpForm);
+        _splitCust.Panel2.Controls.Add(grpList);
+        page.Controls.Add(_splitCust);
         return page;
     }
 

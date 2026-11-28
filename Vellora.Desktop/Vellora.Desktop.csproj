@@ -20,4 +20,8 @@
     <ProjectReference Include="..\Vellora.Core\Vellora.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
 </Project>
