@@ -352,6 +352,92 @@
   V.selectCar = selectCar;
   $$('[data-book]').forEach((a) => a.addEventListener('click', () => selectCar(a.dataset.book)));
 
+  /* ---------- Ödeme Yöntemi & Canlı Kart Görseli ---------- */
+  const payMethodInput = $('#payment-method');
+  const payMethod = () => (payMethodInput ? payMethodInput.value : 'online_card');
+  const errStr = (e) => (I && I.errMsg ? I.errMsg(e && e.message) : (e && e.message) || '');
+
+  function detectBrand(digits) {
+    if (/^4/.test(digits)) return 'VISA';
+    if (/^(5[1-5]|2[2-7])/.test(digits)) return 'MASTERCARD';
+    if (/^(9792|65)/.test(digits)) return 'TROY';
+    if (/^3[47]/.test(digits)) return 'AMEX';
+    return 'VELLORA PAY';
+  }
+
+  function resetCardPreview() {
+    if ($('#card-preview-num')) $('#card-preview-num').textContent = '•••• •••• •••• ••••';
+    if ($('#card-preview-holder')) $('#card-preview-holder').textContent = t('cardVisHolderDef');
+    if ($('#card-preview-exp')) $('#card-preview-exp').textContent = t('cardVisExpDef');
+    if ($('#card-brand-badge')) $('#card-brand-badge').textContent = 'VELLORA PAY';
+  }
+
+  function setPaymentMode(mode) {
+    if (!payMethodInput) return;
+    payMethodInput.value = mode === 'pay_at_pickup' ? 'pay_at_pickup' : 'online_card';
+    const isOnline = payMethodInput.value === 'online_card';
+    $$('.pay-method-btn').forEach((b) => {
+      const on = b.dataset.pay === payMethodInput.value;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    if ($('#online-card-panel')) $('#online-card-panel').hidden = !isOnline;
+    if ($('#pickup-pos-panel')) $('#pickup-pos-panel').hidden = isOnline;
+    if (!isOnline) {
+      ['card-holder', 'card-number', 'card-expiry', 'card-cvv'].forEach((k) => setError(k, ''));
+    }
+  }
+
+  $$('.pay-method-btn').forEach((b) => b.addEventListener('click', () => setPaymentMode(b.dataset.pay)));
+
+  const cardNumInput = $('#card-number');
+  if (cardNumInput) {
+    cardNumInput.addEventListener('input', () => {
+      const d = cardNumInput.value.replace(/\D/g, '').slice(0, 16);
+      const grouped = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+      cardNumInput.value = grouped;
+      if ($('#card-brand-badge')) $('#card-brand-badge').textContent = detectBrand(d);
+      if ($('#card-preview-num')) {
+        const padded = (d + '••••••••••••••••').slice(0, 16);
+        $('#card-preview-num').textContent = padded.replace(/(.{4})(?=.)/g, '$1 ');
+      }
+    });
+  }
+
+  const cardHolderInput = $('#card-holder');
+  if (cardHolderInput) {
+    cardHolderInput.addEventListener('input', () => {
+      const v = cardHolderInput.value.trim();
+      if ($('#card-preview-holder')) $('#card-preview-holder').textContent = (v || t('cardVisHolderDef')).toUpperCase();
+    });
+  }
+
+  $('#fullname').addEventListener('input', () => {
+    if (cardHolderInput && !cardHolderInput.value.trim() && $('#card-preview-holder')) {
+      const v = $('#fullname').value.trim();
+      $('#card-preview-holder').textContent = (v || t('cardVisHolderDef')).toUpperCase();
+    }
+  });
+
+  const cardExpInput = $('#card-expiry');
+  if (cardExpInput) {
+    cardExpInput.addEventListener('input', () => {
+      let d = cardExpInput.value.replace(/\D/g, '').slice(0, 4);
+      if (d.length >= 3) d = d.slice(0, 2) + '/' + d.slice(2);
+      cardExpInput.value = d;
+      if ($('#card-preview-exp')) $('#card-preview-exp').textContent = d || t('cardVisExpDef');
+    });
+  }
+
+  function validateExpiry(v) {
+    const m = v.trim().match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+    if (!m) return t('errCardExpiry');
+    const mm = Number(m[1]), yy = 2000 + Number(m[2]);
+    const now = new Date();
+    if (yy < now.getFullYear() || (yy === now.getFullYear() && mm < (now.getMonth() + 1))) return t('errCardExpired');
+    return '';
+  }
+
   /* ---------- Doğrulama ---------- */
   const rules = {
     fullname: (v) => (v.trim().split(/\s+/).length >= 2 && v.trim().length >= 5 ? '' : t('errFullname')),
@@ -361,7 +447,11 @@
     car: (v) => (v ? '' : t('errCar')),
     pickup: (v) => (v ? '' : t('errPickup')),
     dropoff: (v) => (!v ? t('errDropoff') : (datesOk() ? '' : t('errDropoffOrder'))),
-    address: (v) => (selectedExtras().indexOf('delivery') > -1 && v.trim().length < 8 ? t('errAddress') : '')
+    address: (v) => (selectedExtras().indexOf('delivery') > -1 && v.trim().length < 8 ? t('errAddress') : ''),
+    'card-holder': (v) => (payMethod() !== 'online_card' || (v.trim().split(/\s+/).length >= 2 && v.trim().length >= 5) ? '' : t('errCardHolder')),
+    'card-number': (v) => (payMethod() !== 'online_card' || /^\d{16}$/.test(v.replace(/\D/g, '')) ? '' : t('errCardNumber')),
+    'card-expiry': (v) => (payMethod() !== 'online_card' ? '' : validateExpiry(v)),
+    'card-cvv': (v) => (payMethod() !== 'online_card' || /^\d{3,4}$/.test(v.replace(/\D/g, '')) ? '' : t('errCardCvv'))
   };
   function setError(name, err) {
     const input = document.getElementById(name);
@@ -370,12 +460,15 @@
     if (small) small.textContent = err;
   }
   function validateField(name) {
-    const err = rules[name](document.getElementById(name).value);
+    const node = document.getElementById(name);
+    if (!node) return true;
+    const err = rules[name](node.value);
     setError(name, err);
     return !err;
   }
   Object.keys(rules).forEach((name) => {
     const n = document.getElementById(name);
+    if (!n) return;
     n.addEventListener('blur', () => validateField(name));
     if (n.tagName === 'SELECT' || n.type === 'date') {
       n.addEventListener('change', () => { if (n.closest('.field').classList.contains('invalid')) validateField(name); });
@@ -407,6 +500,7 @@
     head.appendChild(el('span', 'res-badge ' + r.status, r.status === 'active' ? t('statusActive') : t('statusCancelled')));
     c.appendChild(head);
     if (r.image) c.appendChild(el('img', 'res-img', null, { src: r.image, alt: r.model }));
+    if (r.customer) c.appendChild(row(t('rowCustomer'), r.customer));
     const catObj = V.catByName ? V.catByName(r.category) : null;
     c.appendChild(row(t('rowVehicle'), (catObj ? cName(catObj) : r.category) + ' · ' + r.model + ' (' + mColor(r.color) + ', ' + r.year + ')'));
     c.appendChild(row(t('rowPlate'), plateBadge(r.plate)));
@@ -415,6 +509,7 @@
     if (r.extras.length) c.appendChild(row(t('rowExtras'), r.extras.map((e) => exName(e) + (e.price === 0 ? t('freeTag') : '')).join(', ')));
     if (r.delivery_address) c.appendChild(row(t('rowAddress'), r.delivery_address));
     if (r.discount > 0) c.appendChild(row(t('rowDiscount'), '−' + V.fmt(r.discount)));
+    c.appendChild(row(t('rowPayment'), I && I.payBadge ? I.payBadge(r) : t('payPaidOnline')));
     c.appendChild(row(t('rowTotal'), V.fmt(r.total)));
     if (opts.cancel && r.status === 'active') {
       const b = el('button', 'btn-cancel', t('cancelBtn'), { type: 'button' });
@@ -447,7 +542,7 @@
     btn.disabled = true;
     V.post('/api/reservations/' + encodeURIComponent(r.code) + '/cancel', { phone: phone })
       .then(() => { done(); refreshAvailability(); })
-      .catch((e) => { btn.disabled = false; window.alert(e.message); });
+      .catch((e) => { btn.disabled = false; window.alert(errStr(e)); });
   }
 
   function renderMine() {
@@ -484,13 +579,20 @@
     V.post('/api/reservations', {
       fullname: $('#fullname').value, phone: $('#phone').value, email: $('#email').value,
       location: backendLocationId(), category: carSel.value, model: modelSel.value, pickup: pickup.value, dropoff: dropoff.value,
-      extras: selectedExtras(), address: $('#address').value
+      extras: selectedExtras(), address: $('#address').value,
+      payment_method: payMethod(),
+      card_holder: cardHolderInput ? cardHolderInput.value : '',
+      card_number: cardNumInput ? cardNumInput.value : '',
+      card_expiry: cardExpInput ? cardExpInput.value : '',
+      card_cvv: $('#card-cvv') ? $('#card-cvv').value : ''
     }).then((res) => {
       if (chosenLoc && chosenLoc.proxyId) res.reservation.location = chosenLoc.name;
       remember(res.reservation.code, $('#phone').value);
       msg.textContent = '';
       showResult(res);
       form.reset();
+      setPaymentMode('online_card');
+      resetCardPreview();
       dropoff.min = iso(today);
       $('#address-field').hidden = true;
       $$('.field').forEach((f) => f.classList.remove('invalid'));
@@ -502,7 +604,7 @@
       renderMine();
       V.get('/api/bootstrap').then((d) => { V.stats = d.stats; }).catch(() => {});
     }).catch((err) => {
-      msg.textContent = err.message; msg.classList.add('err');
+      msg.textContent = errStr(err); msg.classList.add('err');
       if (err.status === 409) refreshAvailability();
     }).then(() => { btn.disabled = false; });
   });
@@ -694,7 +796,7 @@
         };
         show(r);
         renderMine();
-      }).catch((err) => { m.textContent = err.message; m.classList.add('err'); })
+      }).catch((err) => { m.textContent = errStr(err); m.classList.add('err'); })
         .then(() => { btn.disabled = false; });
     });
     openModal(w);
@@ -1439,6 +1541,7 @@
   window.addEventListener('vellora:lang', () => {
     if (!V.categories.length) return;
     fillPrices();
+    if (I && I.applyStaticDOM) I.applyStaticDOM();
     renderLocationOptions();
     renderCarOptions();
     renderModelOptions();
@@ -1449,6 +1552,10 @@
     if (refreshFeaturedHook) refreshFeaturedHook();
     if (refreshCampaignsHook) refreshCampaignsHook();
     if (syncServicesHook) syncServicesHook();
+    Object.keys(rules).forEach((name) => {
+      const n = document.getElementById(name);
+      if (n && n.closest('.field') && n.closest('.field').classList.contains('invalid')) validateField(name);
+    });
     renderMine();
   });
 

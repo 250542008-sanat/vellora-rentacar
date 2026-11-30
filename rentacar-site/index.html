@@ -383,6 +383,79 @@
           <small class="error" data-for="address"></small>
         </div>
 
+        <!-- Ödeme Yöntemi (Online 3D Secure Kart veya Teslimatta POS) -->
+        <div id="payment-section" class="payment-box field-wide">
+          <div class="payment-head">
+            <span id="pay-section-title" class="payment-title">Ödeme Yöntemi</span>
+            <span id="pay-ssl-badge" class="payment-ssl">🔒 256-bit SSL &amp; 3D Secure</span>
+          </div>
+          <div class="payment-methods" role="radiogroup" aria-labelledby="pay-section-title">
+            <button type="button" id="pay-opt-online" class="pay-method-btn active" data-pay="online_card" role="radio" aria-checked="true">
+              <span class="pay-method-icon">💳</span>
+              <span class="pay-method-txt">
+                <strong id="pay-online-title">Online Kredi / Banka Kartı</strong>
+                <small id="pay-online-sub">Anında onay · 3D Secure güvencesi</small>
+              </span>
+            </button>
+            <button type="button" id="pay-opt-pickup" class="pay-method-btn" data-pay="pay_at_pickup" role="radio" aria-checked="false">
+              <span class="pay-method-icon">🏢</span>
+              <span class="pay-method-txt">
+                <strong id="pay-pickup-title">Teslimatta Ödeme (POS)</strong>
+                <small id="pay-pickup-sub">Şubede veya kapıda kredi kartı ile</small>
+              </span>
+            </button>
+          </div>
+          <input type="hidden" id="payment-method" name="payment_method" value="online_card">
+
+          <div id="online-card-panel" class="online-card-panel">
+            <div class="card-visual" aria-hidden="true">
+              <div class="card-visual-top">
+                <span class="card-chip"></span>
+                <span id="card-brand-badge" class="card-brand">VELLORA PAY</span>
+              </div>
+              <div id="card-preview-num" class="card-visual-num">•••• •••• •••• ••••</div>
+              <div class="card-visual-bottom">
+                <div>
+                  <span id="card-lbl-holder-vis">KART SAHİBİ</span>
+                  <strong id="card-preview-holder">AD SOYAD</strong>
+                </div>
+                <div>
+                  <span id="card-lbl-exp-vis">SON KULL.</span>
+                  <strong id="card-preview-exp">AA/YY</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-inputs">
+              <div class="field field-wide">
+                <label for="card-holder">Kart üzerindeki ad soyad</label>
+                <input id="card-holder" type="text" placeholder="AYŞE YILMAZ" autocomplete="cc-name" maxlength="50">
+                <small class="error" data-for="card-holder"></small>
+              </div>
+              <div class="field field-wide">
+                <label for="card-number">Kart numarası</label>
+                <input id="card-number" type="text" inputmode="numeric" placeholder="4543 •••• •••• ••••" autocomplete="cc-number" maxlength="19">
+                <small class="error" data-for="card-number"></small>
+              </div>
+              <div class="field">
+                <label for="card-expiry">Son kullanma (AA/YY)</label>
+                <input id="card-expiry" type="text" inputmode="numeric" placeholder="08/29" autocomplete="cc-exp" maxlength="5">
+                <small class="error" data-for="card-expiry"></small>
+              </div>
+              <div class="field">
+                <label for="card-cvv">CVV güvenlik kodu</label>
+                <input id="card-cvv" type="password" inputmode="numeric" placeholder="•••" autocomplete="cc-csc" maxlength="4">
+                <small class="error" data-for="card-cvv"></small>
+              </div>
+            </div>
+            <p id="card-sec-note" class="payment-sec-note">Kart numaranız ve CVV kodunuz sunucuda asla saklanmaz; yalnızca makbuz için son 4 hane kaydedilir.</p>
+          </div>
+
+          <div id="pickup-pos-panel" class="pickup-pos-panel" hidden>
+            <p id="pickup-pos-note">Rezervasyonunuz hemen kesinleşir. Kiralama tutarı, araç teslimi sırasında şubemizde veya kapıda mobil POS cihazı ile sürücü adına kayıtlı kredi kartından tahsil edilir.</p>
+          </div>
+        </div>
+
         <div class="summary" aria-live="polite">
           <div><span>Süre</span><strong id="sum-days">–</strong></div>
           <div><span>Günlük toplam</span><strong id="sum-daily">–</strong></div>
