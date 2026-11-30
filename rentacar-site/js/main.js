@@ -24,25 +24,9 @@
     return n;
   }
   function carImg(rawSrc, cls, alt, extraAttrs) {
-    const src = V.carImg ? V.carImg(rawSrc) : rawSrc;
-    const attrs = Object.assign({ src: src, alt: alt != null ? alt : '', 'data-car-src': rawSrc || '' }, extraAttrs || {});
-    const img = el('img', cls, null, attrs);
-    img.addEventListener('error', function onErr() {
-      img.removeEventListener('error', onErr);
-      if (rawSrc && img.getAttribute('src') !== rawSrc) img.src = rawSrc;
-    });
-    return img;
+    const attrs = Object.assign({ src: rawSrc || '', alt: alt != null ? alt : '' }, extraAttrs || {});
+    return el('img', cls, null, attrs);
   }
-  function syncThemeImages() {
-    $$('img[data-car-src]').forEach((img) => {
-      const raw = img.dataset.carSrc;
-      if (!raw) return;
-      const next = V.carImg ? V.carImg(raw) : raw;
-      if (img.getAttribute('src') !== next) img.src = next;
-    });
-  }
-  syncThemeImages();
-  window.addEventListener('vellora:theme', syncThemeImages);
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const debounce = (fn, ms) => { let t; return function () { clearTimeout(t); const a = arguments; t = setTimeout(() => fn.apply(null, a), ms); }; };
 
@@ -1001,8 +985,7 @@
 
       const applyContent = () => {
         const featImg = $('#feat-img');
-        featImg.dataset.carSrc = m.image;
-        featImg.src = V.carImg ? V.carImg(m.image) : m.image;
+        featImg.src = m.image;
         featImg.alt = m.name;
         $('#feat-badge').textContent = cName(c);
         $('#feat-counter').textContent = '0' + (featIdx + 1) + ' / 0' + picks.length;
@@ -1535,6 +1518,202 @@
     syncSummary();
   }
 
+  /* ---------- Blog & Yol Rehberi (#blog) ---------- */
+  const BLOG_POSTS = [
+    {
+      id: 'blog-harput', cat: 'travel', catLabel: 'Rota & Seyahat', readTime: '4 dk okuma', date: '24 Kasım 2026',
+      slug: 'suv', image: 'images/suv.png',
+      title: 'Elazığ’dan Harput Kalesi ve Hazar Gölü’ne Hafta Sonu Sürüş Rotası',
+      excerpt: 'Elazığ Havalimanı veya Fırat Üniversitesi teslim noktalarımızdan yola çıkarak tarihi Harput sokaklarından Hazar Gölü gün batımına uzanan keyifli sürüş rehberi.',
+      tags: ['Elazığ & Harput', 'SUV Rotaları', 'Hafta Sonu'],
+      paras: [
+        'Sabah saat 10:00’da Elazığ Havalimanı, Terminal veya Fırat Üniversitesi teslim noktamızdan aracınızı teslim aldıktan sonra yalnızca 15 dakikalık panoramik bir tırmanışla binlerce yıllık Harput Kalesi ve tarihi taş konaklara ulaşabilirsiniz.',
+        'Öğleden sonra D885 karayolu üzerinden yaklaşık 30 dakikalık akıcı bir sürüşle Hazar Gölü kıyı şeridine inebilirsiniz. Yüksek sürüş pozisyonu ve geniş bagaj hacmiyle Range Rover Velar D200 ile Volvo XC60 D4, virajlı göl manzaralı rotalarda hem konfor hem de üstün yol tutuşu sunar.'
+      ],
+      tips: [
+        'Cumartesi veya Pazar günü başlayan kiralamalarda sepette otomatik %15 hafta sonu indirimi uygulanır.',
+        'Göl kenarı kamp veya bisiklet planınız için Hizmetler bölümünden arka bisiklet taşıyıcı ya da 420 Lt port bagaj ekleyebilirsiniz.',
+        'İlk Vellora rezervasyonunuzda direksiyonu paylaşmak için ek sürücü 0 ₺ olarak tanımlanır.'
+      ]
+    },
+    {
+      id: 'blog-ev', cat: 'ev', catLabel: 'Elektrikli & Hibrit', readTime: '5 dk okuma', date: '18 Kasım 2026',
+      slug: 'elektrikli', image: 'images/electric.png',
+      title: 'Elektrikli Araçla Uzun Yol: Togg T10X ve Audi e-tron GT Şarj Rehberi',
+      excerpt: 'DC hızlı şarj istasyonlarında 25 dakikada %80 doluluk, rejeneratif frenleme ipuçları ve şehirlerarası sıfır emisyonlu sürüş planlaması.',
+      tags: ['Elektrikli GT', 'DC Hızlı Şarj', 'Sıfır Emisyon'],
+      paras: [
+        'Yeni nesil elektrikli GT ve SUV modelleri şehirlerarası yolculuk alışkanlıklarını tamamen değiştirdi. Filomuzda yer alan Togg T10X V2 Uzun Menzil ve Audi e-tron GT, yüksek hızlı DC şarj desteği ve bagajda hazır sunulan hızlı şarj kablo kitiyle teslim edilir.',
+        'Uzun yolda batarya seviyesini %20 ile %80 aralığında tutarak yapılan kısa kahve molaları en yüksek şarj hızını sağlar; üstelik sessiz kabin izolasyonu sürüş yorgunluğunu minimuma indirir.'
+      ],
+      tips: [
+        'Tüm elektrikli araçlarımızda hızlı şarj kablo kiti ücretsiz olarak bagajda yer alır.',
+        'İnişli rotalarda rejeneratif frenleme kademesini artırarak menzili %12’ye kadar uzatabilirsiniz.',
+        '7 gün ve üzeri esnek kiralama paketleriyle şehir içi ve şehirlerarası maliyet avantajı yakalayın.'
+      ]
+    },
+    {
+      id: 'blog-insurance', cat: 'guide', catLabel: 'Kiralama & Güvenlik', readTime: '3 dk okuma', date: '12 Kasım 2026',
+      slug: 'sedan', image: 'images/hero-sedan.png',
+      title: 'Araç Kiralamada Kasko, Muafiyet ve Güvenli Teslim Alma Rehberi',
+      excerpt: 'Standart kasko ile muafiyetsiz tam kasko arasındaki farklar, teslim anında dikkat edilmesi gereken belgeler ve 7/24 yol yardımı sürecimiz.',
+      tags: ['Tam Kasko', '7/24 Yol Yardımı', 'Güvenli Sürüş'],
+      paras: [
+        'Vellora’da gördüğünüz tüm günlük kiralama fiyatlarına standart kasko güvencesi ve Türkiye genelinde 7/24 yol yardımı dahildir; şubede sürpriz zorunlu ücretlerle karşılaşmazsınız.',
+        'Uzun otoyol sürüşlerinde taş sıçraması kaynaklı cam, far, ayna ve lastik hasarlarını da sıfır riskle güvence altına almak isterseniz rezervasyon sırasında Muafiyetsiz Tam Kasko paketini tek tıkla ekleyebilirsiniz.'
+      ],
+      tips: [
+        'Teslimat sırasında geçerli kimlik, en az 2 yıllık ehliyet (minimum 21 yaş) ve kredi kartı ibraz edilir.',
+        'Alış saatinden (10:00) 24 saat öncesine kadar rezervasyon kodunuzla ücretsiz iptal hakkınız vardır.',
+        'Her türlü yol yardımı ihtiyacında 0850 000 00 00 hattımız 7/24 kesintisiz hizmet verir.'
+      ]
+    },
+    {
+      id: 'blog-winter', cat: 'guide', catLabel: 'Kiralama & Güvenlik', readTime: '4 dk okuma', date: '05 Kasım 2026',
+      slug: 'suv', image: 'images/models/suv-white.png',
+      title: 'Kış ve Dağ Rotalarında Güvenli Sürüş: Ekipman ve SUV Seçimi',
+      excerpt: 'Soğuk hava koşullarında takip mesafesi, kış hazırlığı ve kayak taşıyıcı / kar zinciri paketiyle sorunsuz kış tatili planlaması.',
+      tags: ['Kış Sürüşü', 'Kayak & Kar Zinciri', 'Volvo XC60'],
+      paras: [
+        'Hazarbaba, Erciyes veya Uludağ gibi kış rotalarına çıkarken güçlü çekiş karakteri, yüksek gövde yapısı ve ısıtmalı kabin konforu sürüş güvenliğini doğrudan belirler.',
+        'Premium SUV sınıfımızdaki Volvo XC60 D4 ve Range Rover Velar modellerini Kayak Taşıyıcı & Kar Zinciri Kiti ile birleştirerek ekipmanlarınızı kabin dışında güvenle taşıyabilirsiniz.'
+      ],
+      tips: [
+        'Hizmetler bölümünden 4 çift kayak / 2 snowboard kapasiteli tavan taşıyıcı ve kar zinciri kitini ekleyebilirsiniz.',
+        'Sabah erken saatlerdeki gizli buzlanmaya karşı takip mesafesini iki katına çıkarın.',
+        'Uzun kış yolculukları için araç içi 5G Wi-Fi ve çoklu hızlı şarj kitini tercih edebilirsiniz.'
+      ]
+    },
+    {
+      id: 'blog-hybrid', cat: 'ev', catLabel: 'Elektrikli & Hibrit', readTime: '3 dk okuma', date: '29 Ekim 2026',
+      slug: 'hibrit', image: 'images/models/hybrid-sedan.png',
+      title: 'Şehir İçinde Yakıt Tasarrufu: Neden Hibrit Konfor Sınıfı Tercih Edilmeli?',
+      excerpt: 'Şarj kablosuna ihtiyaç duymadan kendi kendini şarj eden hibrit motor teknolojisiyle dur-kalk trafikte %40’a varan yakıt avantajı.',
+      tags: ['Hibrit Konfor', 'Yakıt Ekonomisi', 'Şehir İçi'],
+      paras: [
+        'Yoğun şehir içi trafiğinde frenleme sırasında açığa çıkan enerjiyi bataryasında depolayan hibrit araçlar, kalkışlarda ve düşük hızlarda tamamen sessiz elektrik motoruyla ilerler.',
+        'Toyota Corolla Hybrid ve Toyota C-HR Hybrid modellerimiz, harici şarj istasyonu aramaya gerek kalmadan hem şehir içinde hem de uzun yolda otomatik vites konforu ve üstün yakıt ekonomisi sunar.'
+      ],
+      tips: [
+        'Dışarıdan şarj gerektirmez; standart benzin istasyonlarından saniyeler içinde yakıt alır.',
+        'Tüm Hibrit Konfor modellerimiz tam otomatik şanzımanlıdır.',
+        'İş seyahatleri ve kampüs/şehir içi ulaşım için en dengeli bütçe dostu seçenektir.'
+      ]
+    },
+    {
+      id: 'blog-family', cat: 'travel', catLabel: 'Rota & Seyahat', readTime: '4 dk okuma', date: '20 Ekim 2026',
+      slug: 'minivan', image: 'images/models/minivan-grey.png',
+      title: 'Kalabalık Aile ve Grup Seyahatlerinde 8 Kişilik VIP Minivan Konforu',
+      excerpt: 'İki ayrı araç kiralamak yerine tek VIP kabinde 8 yolcu, 5 büyük bavul ve ISOFIX çocuk koltuğu uyumuyla grup yolculuklarını keyfe dönüştürün.',
+      tags: ['8 Kişilik VIP', 'Aile Tatili', 'V-Serisi & Multivan'],
+      paras: [
+        'Geniş aile tatillerinde veya arkadaş grubu transferlerinde iki ayrı otomobil kiralamak hem yakıt ve otoyol geçiş maliyetini ikiye katlar hem de yol boyu iletişimi böler.',
+        'Mercedes-Benz V-Serisi 250d ve Volkswagen Multivan 2.0 TDI modellerimiz 8 kişilik ferah VIP koltuk düzeni, 5 büyük bavul kapasitesi ve çocuk koltuğu / tavan bagajı uyumuyla tek araçta birinci sınıf yolculuk sağlar.'
+      ],
+      tips: [
+        'Bebek ve çocuk yolcular için buharla dezenfekte edilmiş ISOFIX koltuk ekleyebilirsiniz.',
+        'Ön yüklü HGS & Otoyol Paketi ile köprü ve gişelerden beklemeden geçebilirsiniz.',
+        'Adrese teslimat seçeneğiyle VIP minivanınız sabah 10:00’da kapınıza getirilir.'
+      ]
+    }
+  ];
+
+  let refreshBlogHook = null;
+
+  function openBlogReader(rawPost) {
+    const p = I && I.blogPost ? I.blogPost(rawPost) : rawPost;
+    const cat = V.cat(rawPost.slug);
+    const w = el('article', 'blog-reader');
+    w.appendChild(modalTitle(p.title));
+    const meta = el('div', 'blog-reader-meta');
+    meta.appendChild(el('span', 'chip', p.catLabel));
+    meta.appendChild(el('span', null, p.date + ' · ' + p.readTime + ' · ' + t('blogAuthor')));
+    w.appendChild(meta);
+    w.appendChild(carImg(rawPost.image, 'blog-reader-hero', p.title));
+    const body = el('div', 'blog-reader-body');
+    (p.paras || []).forEach((txt) => body.appendChild(el('p', null, txt)));
+    w.appendChild(body);
+    if (p.tips && p.tips.length) {
+      const tipsBox = el('div', 'blog-tips-box');
+      tipsBox.appendChild(el('h4', null, t('blogTipsHeading')));
+      const ul = el('ul');
+      p.tips.forEach((tip) => ul.appendChild(el('li', null, tip)));
+      tipsBox.appendChild(ul);
+      w.appendChild(tipsBox);
+    }
+    const ctaName = cat ? cName(cat) : p.catLabel;
+    const cta = el('button', 'btn-primary', t('blogBookCta', { name: ctaName }), { type: 'button' });
+    cta.addEventListener('click', () => { closeModal(); goBook(rawPost.slug, ''); });
+    w.appendChild(cta);
+    openModal(w, true);
+  }
+
+  function renderBlog() {
+    const tabsBox = $('#blog-tabs');
+    const grid = $('#blog-grid');
+    if (!tabsBox || !grid) return;
+    let curCat = 'all';
+
+    function getGroups() {
+      return [
+        { key: 'all', label: t('allTab') },
+        { key: 'travel', label: t('blogTabTravel') },
+        { key: 'ev', label: t('blogTabEv') },
+        { key: 'guide', label: t('blogTabGuide') }
+      ];
+    }
+
+    function draw() {
+      tabsBox.innerHTML = '';
+      getGroups().forEach((g) => {
+        const b = el('button', 'pk-tab' + (curCat === g.key ? ' active' : ''), g.label, { type: 'button', role: 'tab', 'aria-selected': String(curCat === g.key) });
+        b.addEventListener('click', () => { curCat = g.key; draw(); });
+        tabsBox.appendChild(b);
+      });
+
+      grid.innerHTML = '';
+      BLOG_POSTS.filter((raw) => curCat === 'all' || raw.cat === curCat).forEach((raw) => {
+        const p = I && I.blogPost ? I.blogPost(raw) : raw;
+        const card = el('article', 'blog-card');
+        const media = el('div', 'blog-media');
+        media.appendChild(carImg(raw.image, null, p.title, { loading: 'lazy' }));
+        media.appendChild(el('span', 'blog-cat-pill', p.catLabel));
+        media.appendChild(el('span', 'blog-read-pill', p.readTime));
+        media.addEventListener('click', () => openBlogReader(raw));
+        card.appendChild(media);
+
+        const body = el('div', 'blog-body');
+        const meta = el('div', 'blog-meta');
+        meta.appendChild(el('span', null, p.date));
+        const catObj = V.cat(raw.slug);
+        if (catObj) meta.appendChild(el('span', null, cName(catObj)));
+        body.appendChild(meta);
+
+        const h3 = el('h3', null, p.title);
+        h3.addEventListener('click', () => openBlogReader(raw));
+        body.appendChild(h3);
+        body.appendChild(el('p', null, p.excerpt));
+
+        const tags = el('div', 'blog-tags');
+        (p.tags || []).forEach((tg) => tags.appendChild(el('span', 'blog-tag', tg)));
+        body.appendChild(tags);
+
+        const foot = el('div', 'blog-foot');
+        foot.appendChild(el('span', 'blog-author', t('blogAuthor')));
+        const readBtn = el('button', 'btn-ghost btn-sm', t('blogReadBtn'), { type: 'button' });
+        readBtn.addEventListener('click', () => openBlogReader(raw));
+        foot.appendChild(readBtn);
+        body.appendChild(foot);
+
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+    }
+
+    refreshBlogHook = draw;
+    draw();
+  }
+
   /* ---------- Merak Edilen Sorular (SSS Akordeon) ---------- */
   $$('.faq-q').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1578,6 +1757,7 @@
     if (refreshFeaturedHook) refreshFeaturedHook();
     if (refreshCampaignsHook) refreshCampaignsHook();
     if (syncServicesHook) syncServicesHook();
+    if (refreshBlogHook) refreshBlogHook();
     Object.keys(rules).forEach((name) => {
       const n = document.getElementById(name);
       if (n && n.closest('.field') && n.closest('.field').classList.contains('invalid')) validateField(name);
@@ -1587,5 +1767,5 @@
   });
 
   /* ---------- Başlat ---------- */
-  V.ready.then(() => { fillStatic(); renderFeatured(); renderCatalog(); renderCampaigns(); renderServices(); renderModelOptions(); updateHint(); renderMine(); }).catch(offline);
+  V.ready.then(() => { fillStatic(); renderFeatured(); renderCatalog(); renderCampaigns(); renderServices(); renderBlog(); renderModelOptions(); updateHint(); renderMine(); }).catch(offline);
 })();
