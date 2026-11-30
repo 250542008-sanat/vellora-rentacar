@@ -165,3 +165,33 @@ test('SQL enjeksiyonu denemesi zararsız', () => {
   assert.throws(() => store.lookup({ code: "x' OR '1'='1", phone: '0532 111 22 33' }), /bulunamadı/);
   assert.throws(() => store.quote({ category: "suv' OR 1=1 --", pickup: iso(base), dropoff: iso(add(base, 2)) }), /bulunamadı/);
 });
+
+test('aynı telefonla farklı isimde yeni rezervasyon eski rezervasyon adını değiştirmez ve ödeme doğrulanır', () => {
+  const samePhone = '0538 888 77 66';
+  const r1 = store.createReservation(body({
+    fullname: 'Zeynep Kaya', phone: samePhone, location: 1, category: 'ekonomik',
+    pickup: iso(add(base, 26)), dropoff: iso(add(base, 28)),
+    payment_method: 'online_card', card_holder: 'Zeynep Kaya',
+    card_number: '4543 1234 5678 9012', card_expiry: '12/29', card_cvv: '345'
+  }));
+  const r2 = store.createReservation(body({
+    fullname: 'Mehmet Demir', phone: samePhone, location: 1, category: 'hibrit',
+    pickup: iso(add(base, 29)), dropoff: iso(add(base, 31)),
+    payment_method: 'pay_at_pickup'
+  }));
+
+  const look1 = store.lookup({ code: r1.reservation.code, phone: samePhone });
+  const look2 = store.lookup({ code: r2.reservation.code, phone: samePhone });
+  assert.strictEqual(look1.customer, 'Zeynep Kaya');
+  assert.strictEqual(look2.customer, 'Mehmet Demir');
+  assert.strictEqual(look1.payment_method, 'online_card');
+  assert.strictEqual(look1.card_last4, '9012');
+  assert.strictEqual(look2.payment_method, 'pay_at_pickup');
+
+  assert.throws(() => store.createReservation(body({
+    fullname: 'Test Kişi', phone: '0539 111 22 33', location: 1, category: 'sedan',
+    pickup: iso(add(base, 32)), dropoff: iso(add(base, 34)),
+    payment_method: 'online_card', card_holder: 'Test Kişi',
+    card_number: '4543', card_expiry: '12/29', card_cvv: '123'
+  })), /16 haneli/);
+});

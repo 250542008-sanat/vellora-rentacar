@@ -223,13 +223,15 @@ public sealed class RentalService
                 if (existing is not null && existing != DBNull.Value)
                 {
                     customerId = Convert.ToInt32(existing);
-                    using var cUpd = conn.CreateCommand();
-                    cUpd.Transaction = tx;
-                    cUpd.CommandText = "UPDATE customers SET full_name = $n, email = COALESCE($e, email) WHERE id = $id;";
-                    cUpd.Parameters.AddWithValue("$n", customerCheck.FullName);
-                    cUpd.Parameters.AddWithValue("$e", (object?)customerCheck.Email ?? DBNull.Value);
-                    cUpd.Parameters.AddWithValue("$id", customerId);
-                    cUpd.ExecuteNonQuery();
+                    if (!string.IsNullOrWhiteSpace(customerCheck.Email))
+                    {
+                        using var cUpd = conn.CreateCommand();
+                        cUpd.Transaction = tx;
+                        cUpd.CommandText = "UPDATE customers SET email = COALESCE(NULLIF($e, ''), email) WHERE id = $id;";
+                        cUpd.Parameters.AddWithValue("$e", customerCheck.Email);
+                        cUpd.Parameters.AddWithValue("$id", customerId);
+                        cUpd.ExecuteNonQuery();
+                    }
                 }
                 else
                 {
@@ -250,12 +252,13 @@ public sealed class RentalService
                 rIns.Transaction = tx;
                 rIns.CommandText = """
                     INSERT INTO reservations
-                      (code, customer_id, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address)
-                    VALUES ($co, $cu, $ve, $pi, $dr, $da, $drt, $ex, $di, $to, $ad);
+                      (code, customer_id, customer_name, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address, payment_method, payment_status)
+                    VALUES ($co, $cu, $cn, $ve, $pi, $dr, $da, $drt, $ex, $di, $to, $ad, 'pay_at_pickup', 'pay_at_pickup');
                     SELECT last_insert_rowid();
                     """;
                 rIns.Parameters.AddWithValue("$co", code);
                 rIns.Parameters.AddWithValue("$cu", customerId);
+                rIns.Parameters.AddWithValue("$cn", customerCheck.FullName);
                 rIns.Parameters.AddWithValue("$ve", vehicleId.Value);
                 rIns.Parameters.AddWithValue("$pi", req.PickupDate.ToString("yyyy-MM-dd"));
                 rIns.Parameters.AddWithValue("$dr", req.DropoffDate.ToString("yyyy-MM-dd"));
@@ -297,13 +300,16 @@ public sealed class RentalService
         using var conn = _db.OpenConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT r.id, r.code, r.customer_id, c.full_name, c.phone,
+            SELECT r.id, r.code, r.customer_id, COALESCE(NULLIF(r.customer_name, ''), c.full_name) AS full_name, c.phone,
                    r.vehicle_id, v.plate, m.name, m.color, cat.name, l.name,
                    r.pickup_date, r.dropoff_date, r.days, r.daily_rate, r.extras_total,
                    r.discount, r.total, r.delivery_address, r.status, r.created_at, r.cancelled_at,
                    COALESCE((SELECT GROUP_CONCAT(e.name, ', ')
                              FROM reservation_extras re JOIN extras e ON e.id = re.extra_id
-                             WHERE re.reservation_id = r.id), '') AS extras_summary
+                             WHERE re.reservation_id = r.id), '') AS extras_summary,
+                   COALESCE(r.payment_method, 'online_card'),
+                   COALESCE(r.payment_status, 'paid'),
+                   r.card_last4
             FROM reservations r
             JOIN customers c ON c.id = r.customer_id
             JOIN vehicles v ON v.id = r.vehicle_id
@@ -340,7 +346,10 @@ public sealed class RentalService
                 Status = r.GetString(19) == "cancelled" ? ReservationStatus.Cancelled : ReservationStatus.Active,
                 CreatedAt = r.GetString(20),
                 CancelledAt = r.IsDBNull(21) ? null : r.GetString(21),
-                ExtrasSummary = r.GetString(22)
+                ExtrasSummary = r.GetString(22),
+                PaymentMethod = r.GetString(23),
+                PaymentStatus = r.GetString(24),
+                CardLast4 = r.IsDBNull(25) ? null : r.GetString(25)
             });
         }
         return list;
