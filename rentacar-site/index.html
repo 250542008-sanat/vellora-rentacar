@@ -104,13 +104,20 @@
 
     <!-- Hero 1 - Sedan -->
     <section id="filo" class="mainpage1 hero">
-      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-stage" aria-hidden="true">
+        <div class="hero-bg"></div>
+        <div class="sea-live">
+          <span class="sea-wave w1"></span>
+          <span class="sea-wave w2"></span>
+          <span class="sea-ripples"></span>
+          <span class="cove-surf"></span>
+        </div>
+      </div>
       <div class="sky-live" aria-hidden="true">
         <span class="sky-ambient"></span>
         <span class="sky-cloud c1"></span>
         <span class="sky-cloud c2"></span>
       </div>
-      <div class="sea-shimmer" aria-hidden="true"></div>
       <div class="road-mist" aria-hidden="true">
         <span class="mist-plume m1"></span>
         <span class="mist-plume m2"></span>
@@ -295,7 +302,10 @@
           <strong id="srv-bar-title">Seçilen paketler</strong>
           <span id="srv-bar-list"></span>
         </div>
-        <button id="srv-go-book" type="button" class="btn-primary btn-sm">Rezervasyona Devam Et &gt;</button>
+        <div class="srv-bar-btns">
+          <button id="srv-clear-all" type="button" class="btn-ghost btn-sm">Temizle</button>
+          <button id="srv-go-book" type="button" class="btn-primary btn-sm">Rezervasyona Devam Et &gt;</button>
+        </div>
       </div>
     </section>
 

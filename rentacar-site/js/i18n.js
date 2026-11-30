@@ -1043,6 +1043,7 @@ window.VelloraI18n = (function () {
     setText('#hizmetler .pk-eyebrow', t('srvEyebrow'));
     setText('#hizmetler .section-title', t('srvTitle'));
     setText('#hizmetler .section-sub', t('srvSub'));
+    setText('#srv-clear-all', t('clearBtn'));
     setText('#srv-go-book', t('srvGoBook'));
 
     setText('#filo-detay .section-title', t('whyTitle'));

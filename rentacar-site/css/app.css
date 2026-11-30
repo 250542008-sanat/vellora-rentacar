@@ -1835,6 +1835,13 @@ body.no-scroll {
     color: #d3d3d3;
 }
 
+.srv-bar-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
 .picked-acc-box {
     grid-column: 1 / -1;
     padding: 12px 15px;
@@ -2008,8 +2015,11 @@ body.no-scroll {
 
     .pk-track-wrap,
     .srv-track-wrap {
-        padding-inline: 18px;
+        padding-inline: 22px;
     }
+
+    .slider-side-btn.prev { left: 2px; }
+    .slider-side-btn.next { right: 2px; }
 
     .featured-strip {
         grid-template-columns: repeat(2, 1fr);
@@ -2179,7 +2189,7 @@ html[data-theme="light"] nav.scrolled {
     box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
     html[data-theme="light"] nav.open {
         background-color: rgba(186, 200, 215, 0.98);
     }

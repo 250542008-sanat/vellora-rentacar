@@ -1,4 +1,4 @@
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
 
     /* Navbar */
 
@@ -29,6 +29,8 @@
     /* Mobil açılır menü */
     nav.open {
         height: auto;
+        max-height: 100vh;
+        overflow-y: auto;
         background-color: rgba(8, 8, 9, 0.96);
     }
 
