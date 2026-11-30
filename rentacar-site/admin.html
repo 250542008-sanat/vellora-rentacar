@@ -219,12 +219,9 @@
       }
 
       function plateBadge(text) {
-        var h = el('span', 'plate-holder');
-        var inner = el('span', 'plate-inner');
-        inner.appendChild(el('span', 'plate-tr', 'TR'));
-        inner.appendChild(el('span', 'plate-num', text));
-        h.appendChild(inner);
-        h.appendChild(el('span', 'plate-rim', 'VELLORA · YOLUN TADINI ÇIKARIN'));
+        var h = el('span', 'plate-soft');
+        h.appendChild(el('i', 'plate-dot'));
+        h.appendChild(el('span', 'plate-code', text || '23 VLR'));
         return h;
       }
 
