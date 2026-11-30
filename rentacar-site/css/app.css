@@ -207,7 +207,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 58%;
+    object-position: center 68%;
     display: block;
     transition: transform 0.45s ease;
 }
@@ -895,77 +895,45 @@ body.no-scroll {
     line-height: 1.55;
 }
 
-/* ===== Vellora Plakalık bileşeni (siyah çerçeve + Vellora rengi yazı) ===== */
-.plate-holder {
+/* ===== Soft & Klas Seri / Plaka Tipografisi (Beyaz Kutu Kaldırıldı) ===== */
+.plate-soft {
     display: inline-flex;
-    flex-direction: column;
-    align-items: stretch;
-    background: linear-gradient(180deg, #111216 0%, #050507 100%);
-    border: 1px solid #26282f;
-    border-radius: 8px;
-    padding: 3px 3px 4px;
-    box-shadow:
-        0 4px 14px rgba(0, 0, 0, 0.65),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    vertical-align: middle;
-    user-select: all;
-    max-width: 100%;
-}
-
-.plate-inner {
-    display: inline-flex;
-    align-items: stretch;
-    background: linear-gradient(180deg, #ffffff 0%, #e9edf3 100%);
-    border-radius: 4px;
-    overflow: hidden;
-    min-height: 22px;
-}
-
-.plate-tr {
-    display: inline-flex;
-    align-items: flex-end;
-    justify-content: center;
-    padding: 2px 5px;
-    background: linear-gradient(180deg, #0042b8 0%, #002875 100%);
-    color: #fff;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    line-height: 1;
-}
-
-.plate-num {
-    flex: 1;
-    text-align: center;
-    padding: 2px 10px;
-    color: #0b0d12;
-    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 1px;
-    line-height: 18px;
-    white-space: nowrap;
-}
-
-.plate-rim {
-    text-align: center;
-    font-size: 7.5px;
-    font-weight: 700;
-    letter-spacing: 1.2px;
-    color: var(--accent);
-    text-shadow: 0 0 8px rgba(45, 212, 191, 0.35);
-    padding: 3px 5px 0;
-    line-height: 1.1;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    color: rgba(226, 232, 240, 0.72);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
     text-transform: uppercase;
     white-space: nowrap;
+    vertical-align: middle;
+}
+
+.plate-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(45, 212, 191, 0.72);
+    box-shadow: 0 0 6px rgba(45, 212, 191, 0.42);
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.plate-code {
+    font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .car-plate-row {
     display: flex;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 7px;
-    margin-bottom: 2px;
+    align-items: center;
+    justify-content: space-between;
+    flex-direction: row;
+    gap: 10px;
+    margin-bottom: 3px;
 }
 
 .detail-plate {
@@ -1054,7 +1022,7 @@ body.no-scroll {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 58%;
+    object-position: center 68%;
     display: block;
     transition: opacity 0.38s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1509,7 +1477,7 @@ body.no-scroll {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 58%;
+    object-position: center 68%;
     display: block;
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
