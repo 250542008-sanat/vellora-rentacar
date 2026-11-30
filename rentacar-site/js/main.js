@@ -36,7 +36,7 @@
 
   /* ---------- Hero: hafif GPU fare derinlik paralaksı (ana iş parçacığını yormaz) ---------- */
   const heroSec = $('#filo');
-  const heroBg = $('.hero-bg');
+  const heroBg = $('.hero-stage') || $('.hero-bg');
   if (heroSec && heroBg && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     let rafId = 0, tx = 0, ty = 0;
     heroSec.addEventListener('pointermove', (e) => {
@@ -67,7 +67,7 @@
   }));
 
   /* ---------- Scroll reveal ---------- */
-  const revealTargets = $$('.featured-wrap, .promo, .pk-header, .pk-track-wrap, .srv-track-wrap, .feature, .booking-form, .support-form, .support-info, .faq-list, .faq-cta, .section-title, .section-sub');
+  const revealTargets = $$('.featured-wrap, .promo, .pk-header, .pk-track-wrap, .srv-track-wrap, .blog-tabs, .blog-grid, .feature, .booking-form, .support-form, .support-info, .faq-list, .faq-cta, .section-title, .section-sub');
   revealTargets.forEach((n) => n.classList.add('reveal'));
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
@@ -563,6 +563,7 @@
       const ul = $('#booking-list');
       ul.innerHTML = '';
       box.hidden = list.length === 0;
+      if (!box.hidden) $$('.reveal', box).forEach((n) => n.classList.add('visible'));
       list.forEach((r) => {
         const phone = (items.filter((i) => i.code.toUpperCase() === r.code)[0] || {}).phone;
         const li = el('li');
@@ -1119,23 +1120,33 @@
   ];
 
   function applyCampaign(c) {
-    selectCar(c.slug, '');
+    if (!locSel.value && V.locations.length) locSel.value = String(V.locations[0].id);
     if (c.action === 'weekend') {
       const w = nextWeekendDates();
-      pickup.value = w.p; dropoff.min = w.p; dropoff.value = w.d;
-    } else if (c.action === 'first-driver') {
-      const drv = document.getElementById('extra-driver');
-      if (drv && !drv.checked) { drv.checked = true; drv.dispatchEvent(new Event('change')); }
+      const minD = new Date(w.p + 'T00:00:00'); minD.setDate(minD.getDate() + 1);
+      pickup.value = w.p; dropoff.min = iso(minD); dropoff.value = w.d;
     } else if (c.action === 'long-term') {
       const p = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+      const minD = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 1);
       const dp = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 7);
-      pickup.value = iso(p); dropoff.min = iso(p); dropoff.value = iso(dp);
-    } else if (c.action === 'vip-delivery') {
-      const del = document.getElementById('extra-delivery');
-      if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event('change')); }
+      pickup.value = iso(p); dropoff.min = iso(minD); dropoff.value = iso(dp);
+    } else {
+      if (!datesOk()) {
+        const p = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        const minD = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 1);
+        const dp = new Date(p.getFullYear(), p.getMonth(), p.getDate() + 3);
+        pickup.value = iso(p); dropoff.min = iso(minD); dropoff.value = iso(dp);
+      }
+      if (c.action === 'first-driver') {
+        const drv = document.getElementById('extra-driver');
+        if (drv && !drv.checked) { drv.checked = true; drv.dispatchEvent(new Event('change')); }
+      } else if (c.action === 'vip-delivery') {
+        const del = document.getElementById('extra-delivery');
+        if (del && !del.checked) { del.checked = true; del.dispatchEvent(new Event('change')); }
+      }
     }
-    refreshAvailability();
-    refreshQuote();
+    ['location', 'car', 'pickup', 'dropoff'].forEach((k) => setError(k, ''));
+    selectCar(c.slug, '');
     document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -1511,6 +1522,22 @@
 
     const goBtn = $('#srv-go-book');
     if (goBtn) goBtn.onclick = () => document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' });
+    const clrAllBtn = $('#srv-clear-all');
+    if (clrAllBtn) {
+      clrAllBtn.onclick = () => {
+        pickedCustomAcc.clear();
+        SERVICES.forEach((s) => {
+          const cb = document.getElementById('extra-' + s.key);
+          if (cb && cb.checked) {
+            cb.checked = false;
+            if (s.key === 'delivery') $('#address-field').hidden = true;
+          }
+        });
+        syncSummary();
+        drawCards(true);
+        refreshQuote();
+      };
+    }
 
     syncServicesHook = () => { drawTabs(); syncSummary(); drawCards(true); };
     drawTabs();
@@ -1522,7 +1549,7 @@
   const BLOG_POSTS = [
     {
       id: 'blog-harput', cat: 'travel', catLabel: 'Rota & Seyahat', readTime: '4 dk okuma', date: '24 Kasım 2026',
-      slug: 'suv', image: 'images/suv.png',
+      slug: 'suv', image: 'images/blog/harput-kalesi.jpg',
       title: 'Elazığ’dan Harput Kalesi ve Hazar Gölü’ne Hafta Sonu Sürüş Rotası',
       excerpt: 'Elazığ Havalimanı veya Fırat Üniversitesi teslim noktalarımızdan yola çıkarak tarihi Harput sokaklarından Hazar Gölü gün batımına uzanan keyifli sürüş rehberi.',
       tags: ['Elazığ & Harput', 'SUV Rotaları', 'Hafta Sonu'],
@@ -1570,7 +1597,7 @@
     },
     {
       id: 'blog-winter', cat: 'guide', catLabel: 'Kiralama & Güvenlik', readTime: '4 dk okuma', date: '05 Kasım 2026',
-      slug: 'suv', image: 'images/models/suv-white.png',
+      slug: 'suv', image: 'images/blog/kis-dag-rotasi.jpg',
       title: 'Kış ve Dağ Rotalarında Güvenli Sürüş: Ekipman ve SUV Seçimi',
       excerpt: 'Soğuk hava koşullarında takip mesafesi, kış hazırlığı ve kayak taşıyıcı / kar zinciri paketiyle sorunsuz kış tatili planlaması.',
       tags: ['Kış Sürüşü', 'Kayak & Kar Zinciri', 'Volvo XC60'],

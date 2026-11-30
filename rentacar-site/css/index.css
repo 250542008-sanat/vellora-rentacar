@@ -34,10 +34,13 @@ html[data-theme="light"] {
 html {
     scroll-behavior: smooth;
     scroll-padding-top: var(--nav-h);
+    max-width: 100%;
+    overflow-x: clip;
 }
 
 body {
-    overflow-x: hidden;
+    max-width: 100%;
+    overflow-x: clip;
     margin: 0;
     padding: 0;
     background: var(--bg);
@@ -48,6 +51,11 @@ body {
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Poppins", "Helvetica", "Arial", sans-serif;
     -webkit-font-smoothing: antialiased;
+}
+
+main {
+    max-width: 100%;
+    overflow-x: clip;
 }
 
 a {
@@ -292,7 +300,10 @@ nav.scrolled {
     position: relative;
     display: flex;
     justify-content: center;
+    width: 100%;
+    max-width: 100%;
     overflow: hidden;
+    overflow: clip;
     background-color: #070709;
     background-repeat: no-repeat;
     text-align: center;
@@ -371,15 +382,106 @@ nav.scrolled {
     text-shadow: 0 4px 26px rgba(0, 0, 0, 0.72);
 }
 
+/* 1:1 kilitli sahne: arka plan ve deniz dalgaları her ekran boyutunda piksel hassasiyetiyle hizalı kalır, taşma yapmaz */
+.hero-stage {
+    position: absolute;
+    left: 50%;
+    top: 82%;
+    width: max(106%, 880px);
+    aspect-ratio: 1 / 1;
+    transform: translate3d(calc(-50% + var(--hx, 0px)), calc(-82% + var(--hy, 0px)), 0);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: heroStageSettle 1.9s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+
 .hero-bg {
     position: absolute;
-    inset: -2%;
-    background: url("../images/hero-sedan.png") center 82% / cover no-repeat;
-    transform: translate3d(var(--hx, 0px), var(--hy, 0px), 0) scale(1.015);
-    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-    animation: heroSettle 1.9s cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: transform;
-    z-index: 0;
+    inset: 0;
+    background: url("../images/hero-sedan.png") center / 100% 100% no-repeat;
+}
+
+/* Canlı hareketli deniz katmanı — sadece deniz yüzeyine maskelenmiş gerçekçi dalga, yakamoz ve kıyı köpüğü */
+.sea-live {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    clip-path: polygon(20% 53.2%, 34% 52.4%, 100% 51.8%, 100% 66.2%, 76.5% 65.4%, 72.5% 61.2%, 62% 59.5%, 45% 59.5%, 38.5% 61.0%, 34.5% 57.5%, 20% 56.8%);
+    -webkit-mask-image:
+        linear-gradient(180deg, transparent 51.6%, rgba(0,0,0,0.88) 53.3%, #000 55%, #000 63.8%, transparent 66.4%),
+        linear-gradient(90deg, transparent 19%, #000 26%, #000 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(180deg, transparent 51.6%, rgba(0,0,0,0.88) 53.3%, #000 55%, #000 63.8%, transparent 66.4%),
+        linear-gradient(90deg, transparent 19%, #000 26%, #000 100%);
+    mask-composite: intersect;
+}
+
+.sea-wave {
+    position: absolute;
+    inset: 0;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+}
+
+.sea-wave.w1 {
+    background: url("../images/hero-sedan.png") center / 100% 100% no-repeat;
+    filter: brightness(1.26) contrast(1.14) saturate(1.12);
+    opacity: 0.65;
+    transform-origin: 65% 58%;
+    animation: seaPhotoWave 4.6s ease-in-out infinite alternate;
+}
+
+.sea-wave.w2 {
+    left: 20%;
+    right: -8%;
+    top: 52%;
+    height: 14.5%;
+    inset: auto;
+    width: 88%;
+    background-image:
+        repeating-linear-gradient(
+            179deg,
+            rgba(186, 230, 253, 0) 0px,
+            rgba(186, 230, 253, 0.22) 2px,
+            rgba(6, 18, 28, 0.34) 5px,
+            rgba(125, 211, 252, 0.14) 7px,
+            rgba(186, 230, 253, 0) 11px
+        );
+    mix-blend-mode: soft-light;
+    animation: seaCrestRoll 3.8s linear infinite;
+}
+
+.sea-ripples {
+    position: absolute;
+    left: 24%;
+    width: 82%;
+    top: 52.2%;
+    height: 13.8%;
+    background:
+        radial-gradient(ellipse 26% 18% at 72% 28%, rgba(224, 242, 254, 0.30), transparent 70%),
+        radial-gradient(ellipse 22% 14% at 48% 46%, rgba(125, 211, 252, 0.24), transparent 70%),
+        radial-gradient(ellipse 30% 16% at 84% 66%, rgba(45, 212, 191, 0.20), transparent 72%),
+        radial-gradient(ellipse 18% 12% at 32% 38%, rgba(186, 230, 253, 0.22), transparent 70%);
+    animation: seaRippleGlide 5.4s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+}
+
+.cove-surf {
+    position: absolute;
+    left: 21%;
+    width: 17%;
+    top: 54.4%;
+    height: 3.1%;
+    background:
+        radial-gradient(ellipse 48% 45% at 46% 52%, rgba(224, 242, 254, 0.38), transparent 72%),
+        radial-gradient(ellipse 36% 38% at 74% 58%, rgba(186, 230, 253, 0.28), transparent 72%);
+    animation: coveFoamPulse 4.2s ease-in-out infinite;
+    will-change: transform, opacity;
 }
 
 /* 1) Gökyüzü: kenarları doğal sönümlü, kesintisiz akan hafif fırtına bulutları */
@@ -432,29 +534,13 @@ nav.scrolled {
     animation: driftLeftSeamless 20s linear infinite;
 }
 
-/* 2) Deniz ufku üzerinde yumuşak yakamoz dalgalanması (maske veya çizgi izi olmadan) */
-.sea-shimmer {
-    position: absolute;
-    right: 2%;
-    width: 58%;
-    top: 28%;
-    height: 22%;
-    z-index: 1;
-    pointer-events: none;
-    background:
-        radial-gradient(ellipse 38% 26% at 66% 42%, rgba(186, 230, 253, 0.20), transparent 70%),
-        radial-gradient(ellipse 28% 20% at 38% 48%, rgba(125, 211, 252, 0.14), transparent 72%);
-    animation: seaUndulate 5.6s ease-in-out infinite alternate;
-    will-change: transform, opacity;
-}
-
 /* 3) Islak sahil asfaltı boyunca hafifçe süzülen kıyı pusu */
 .road-mist {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: -2%;
-    height: 32%;
+    bottom: 0;
+    height: 30%;
     z-index: 2;
     pointer-events: none;
     overflow: hidden;
@@ -487,9 +573,31 @@ nav.scrolled {
     animation: driftLeftSeamless 30s linear infinite;
 }
 
-@keyframes heroSettle {
-    from { transform: scale(1.055); }
-    to   { transform: scale(1.015); }
+@keyframes heroStageSettle {
+    from { transform: translate3d(-50%, -82%, 0) scale(1.035); }
+    to   { transform: translate3d(-50%, -82%, 0) scale(1); }
+}
+
+@keyframes seaPhotoWave {
+    0%   { transform: translate3d(-1.3%, 0, 0) scaleY(0.985) scaleX(1.02); opacity: 0.48; }
+    50%  { transform: translate3d(0.4%, -0.4%, 0) scaleY(1.025) scaleX(1.035); opacity: 0.72; }
+    100% { transform: translate3d(1.3%, 0.3%, 0) scaleY(0.99) scaleX(1.02); opacity: 0.54; }
+}
+
+@keyframes seaCrestRoll {
+    from { transform: translate3d(2.5%, -8px, 0); }
+    to   { transform: translate3d(-2.5%, 3px, 0); }
+}
+
+@keyframes seaRippleGlide {
+    0%   { opacity: 0.55; transform: translate3d(-3.5%, -1px, 0) scaleX(0.97); }
+    50%  { opacity: 0.95; transform: translate3d(1.5%, 1.5px, 0) scaleX(1.04); }
+    100% { opacity: 0.65; transform: translate3d(3.5%, -0.5px, 0) scaleX(0.99); }
+}
+
+@keyframes coveFoamPulse {
+    0%, 100% { opacity: 0.32; transform: translate3d(-4%, 1px, 0) scaleX(0.92); }
+    50%      { opacity: 0.85; transform: translate3d(5%, -1.5px, 0) scaleX(1.08); }
 }
 
 @keyframes driftRightSeamless {
@@ -505,11 +613,6 @@ nav.scrolled {
 @keyframes skyBreathe {
     from { opacity: 0.65; }
     to   { opacity: 1; }
-}
-
-@keyframes seaUndulate {
-    from { opacity: 0.45; transform: translate3d(-2%, -1px, 0) scaleX(0.97); }
-    to   { opacity: 0.92; transform: translate3d(2%, 1.5px, 0) scaleX(1.03); }
 }
 
 .mp1-title1 {
@@ -1075,5 +1178,5 @@ footer {
     .reveal { opacity: 1; transform: none; transition: none; }
     .mp1-title1, .mainpage1 .eyebrow, .mp1-title2, .mainpage1 .mainpagelink,
     .logo-car, .logo-text, .logo-text::after, .logo-bolt,
-    .hero-bg, .sky-ambient, .sky-cloud, .sea-shimmer, .mist-plume { animation: none; }
+    .hero-stage, .sea-wave, .sea-ripples, .cove-surf, .sky-ambient, .sky-cloud, .mist-plume { animation: none; }
 }

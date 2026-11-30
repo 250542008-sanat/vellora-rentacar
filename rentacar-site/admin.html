@@ -188,7 +188,10 @@
         <label>Teslim Noktası Adı<input id="loc-name" type="text" placeholder="Örn. Malatya Erhaç Havalimanı / Elazığ Merkez Ofis" maxlength="60" required></label>
         <label>Şehir<input id="loc-city" type="text" placeholder="Örn. Elazığ / Malatya" maxlength="40" required></label>
         <label class="inline-check"><input id="loc-seed" type="checkbox" checked> Başlangıç filosu ata (7 sınıftan 1'er aktif araç otomatik eklensin)</label>
-        <div><button id="add-loc-submit" class="adm-btn primary" type="submit">Teslim Noktasını Kaydet</button></div>
+        <div class="row-acts">
+          <button id="add-loc-submit" class="adm-btn primary" type="submit">Teslim Noktasını Kaydet</button>
+          <button id="close-loc-form" class="adm-btn" type="button">Kapat</button>
+        </div>
       </div>
     </form>
 
@@ -211,7 +214,11 @@
           <input id="add-image" type="file" accept="image/png,image/jpeg,image/webp">
         </label>
         <img id="add-preview" class="img-preview" alt="Seçilen araç görseli önizlemesi" hidden>
-        <button id="add-submit" class="adm-btn primary" type="submit">Filoya Kaydet</button>
+        <button id="clear-image-btn" class="adm-btn" type="button" hidden>Görseli Kaldır</button>
+        <div class="row-acts">
+          <button id="add-submit" class="adm-btn primary" type="submit">Filoya Kaydet</button>
+          <button id="close-add-form" class="adm-btn" type="button">Kapat</button>
+        </div>
       </div>
     </form>
 
@@ -316,12 +323,19 @@
         $('admin-user-pill').textContent = 'Admin · ' + (user || 'admin');
       }
 
+      var msgTimer = 0;
       function showMsg(text, ok) {
         var box = $('msg');
-        box.textContent = text || '';
+        clearTimeout(msgTimer);
+        box.textContent = text ? (text + '  ✕') : '';
         box.className = 'adm-msg ' + (ok ? 'ok' : 'err');
         box.hidden = !text;
+        box.style.cursor = text ? 'pointer' : 'default';
+        if (text && ok) {
+          msgTimer = setTimeout(function () { box.hidden = true; }, 5500);
+        }
       }
+      $('msg').addEventListener('click', function () { clearTimeout(msgTimer); $('msg').hidden = true; });
 
       function setAddMode(isNew) {
         newModelMode = isNew;
@@ -421,7 +435,23 @@
       }
 
       function makeTable(headers, rows) {
-        if (!rows.length) return el('p', 'empty', 'Seçili filtreye uygun kayıt bulunamadı.');
+        if (!rows.length) {
+          var wrap = el('div', 'empty');
+          wrap.appendChild(el('span', null, 'Seçili filtreye uygun kayıt bulunamadı. '));
+          if ($('filter').value || $('status-filter').value || $('loc-filter').value) {
+            var clr = el('button', 'act', 'Filtreleri Temizle');
+            clr.type = 'button';
+            clr.style.marginLeft = '8px';
+            clr.addEventListener('click', function () {
+              $('filter').value = '';
+              $('status-filter').value = '';
+              $('loc-filter').value = '';
+              renderContent();
+            });
+            wrap.appendChild(clr);
+          }
+          return wrap;
+        }
         var t = el('table');
         var thead = el('thead');
         var tr = el('tr');
@@ -665,7 +695,7 @@
             return !q || (u.full_name + ' ' + (u.booking_names || '') + ' ' + u.phone + ' ' + (u.email || '')).toLocaleLowerCase('tr').indexOf(q) > -1;
           });
           out.appendChild(makeTable(
-            ['Müşteri Ad Soyad', 'Telefon', 'E-posta', 'Toplam / Aktif Rez.', 'Aktif Harcama', 'Kayıt Tarihi'],
+            ['Müşteri Ad Soyad', 'Telefon', 'E-posta', 'Toplam / Aktif Rez.', 'Aktif Harcama', 'Kayıt Tarihi', 'İşlem'],
             ulist.map(function (u) {
               var tr = el('tr');
               var nameTd = el('td', null, u.full_name);
@@ -678,6 +708,19 @@
               tr.appendChild(el('td', 'mono', u.total_bookings + ' / ' + (u.active_bookings || 0)));
               tr.appendChild(el('td', 'mono', fmt(u.total_spent)));
               tr.appendChild(el('td', 'muted', u.created_at));
+              var actTd = el('td');
+              var seeBtn = el('button', 'act', 'Rezervasyonlarını Gör');
+              seeBtn.type = 'button';
+              seeBtn.addEventListener('click', function () {
+                activeTab = 'reservations';
+                Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'reservations'); });
+                syncStatusFilterOptions();
+                $('status-filter').value = '';
+                $('filter').value = u.phone;
+                renderContent();
+              });
+              actTd.appendChild(seeBtn);
+              tr.appendChild(actTd);
               return tr;
             })
           ));
@@ -746,11 +789,12 @@
       $('add-image').addEventListener('change', function () {
         var f = this.files && this.files[0];
         var prev = $('add-preview');
+        var clrBtn = $('clear-image-btn');
         uploadedDataUrl = '';
-        if (!f) { prev.hidden = true; return; }
+        if (!f) { prev.hidden = true; clrBtn.hidden = true; return; }
         if (f.size > 5 * 1024 * 1024) {
           showMsg('Görsel boyutu en fazla 5 MB olabilir.', false);
-          this.value = ''; prev.hidden = true;
+          this.value = ''; prev.hidden = true; clrBtn.hidden = true;
           return;
         }
         var reader = new FileReader();
@@ -758,14 +802,32 @@
           uploadedDataUrl = String(reader.result || '');
           prev.src = uploadedDataUrl;
           prev.hidden = false;
+          clrBtn.hidden = false;
         };
         reader.readAsDataURL(f);
       });
+      $('clear-image-btn').addEventListener('click', function () {
+        $('add-image').value = '';
+        $('add-preview').hidden = true;
+        $('clear-image-btn').hidden = true;
+        uploadedDataUrl = '';
+      });
+      $('close-loc-form').addEventListener('click', function () { $('add-loc-form').hidden = true; });
+      $('close-add-form').addEventListener('click', function () { $('add-form').hidden = true; });
 
+      var TAB_PLACEHOLDERS = {
+        reservations: 'Kod, plaka, model veya müşteri ara…',
+        vehicles: 'Plaka, model, sınıf veya nokta ara…',
+        locations: 'Teslim noktası veya şehir ara…',
+        pricing: 'Araç sınıfı veya yakıt tipi ara…',
+        customers: 'Müşteri adı, telefon veya e-posta ara…',
+        messages: 'Gönderen, telefon veya mesaj içeriği ara…'
+      };
       Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (b) {
         b.addEventListener('click', function () {
           activeTab = b.dataset.tab;
           Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (x) { x.classList.toggle('active', x === b); });
+          $('filter').placeholder = TAB_PLACEHOLDERS[activeTab] || 'Ara…';
           syncStatusFilterOptions();
           renderContent();
         });
@@ -827,6 +889,7 @@
           $('add-color').value = '';
           $('add-image').value = '';
           $('add-preview').hidden = true;
+          $('clear-image-btn').hidden = true;
           uploadedDataUrl = '';
           $('add-form').hidden = true;
           load();
