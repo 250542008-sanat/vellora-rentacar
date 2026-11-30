@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/chatbot.css">
+  <script>try{var _t=localStorage.getItem('vellora_theme');if(_t==='light'||_t==='dark')document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%232dd4bf'/%3E%3Cpath d='M5 14l1.5-4.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 14v3h-2v-1H7v1H5z' fill='%23080808'/%3E%3C/svg%3E">
 </head>
 
@@ -43,17 +44,40 @@
       <li><a id="nav-support" class="navlink" href="#iletisim">Destek</a></li>
       <li><a id="nav-faq" class="navlink" href="#sss">SSS</a></li>
       <div class="responsivediv">
+        <li id="lang-wrap" class="navicon lang-wrap">
+          <button id="lang-btn" class="nav-pill-btn" type="button" title="Dil seçimi" aria-haspopup="listbox" aria-expanded="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19"/>
+            </svg>
+            <span id="lang-current">TR</span>
+          </button>
+          <div id="lang-menu" class="lang-menu" role="listbox" hidden>
+            <button type="button" class="lang-opt active" role="option" data-lang="tr" aria-selected="true"><span>TR</span> Türkçe</button>
+            <button type="button" class="lang-opt" role="option" data-lang="en" aria-selected="false"><span>EN</span> English</button>
+            <button type="button" class="lang-opt" role="option" data-lang="de" aria-selected="false"><span>DE</span> Deutsch</button>
+          </div>
+        </li>
+        <li class="navicon">
+          <button id="theme-toggle" class="icon-btn theme-btn" type="button" title="Açık temaya geç" aria-label="Açık temaya geç" data-mode="dark">
+            <svg class="icon-sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
+            </svg>
+            <svg class="icon-moon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8z"/>
+            </svg>
+          </button>
+        </li>
         <li><button id="nav-search" class="navicon icon-btn" type="button" title="Araç ara" aria-label="Araç ara">
-            <svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#d3d3d3" d="M3.624,15a8.03,8.03,0,0,0,10.619.659l5.318,5.318a1,1,0,0,0,1.414-1.414l-5.318-5.318A8.04,8.04,0,0,0,3.624,3.624,8.042,8.042,0,0,0,3.624,15Zm1.414-9.96a6.043,6.043,0,1,1-1.77,4.274A6,6,0,0,1,5.038,5.038Z" />
+            <svg xmlns="http://www.w3.org/2000/svg" height="17" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M3.624,15a8.03,8.03,0,0,0,10.619.659l5.318,5.318a1,1,0,0,0,1.414-1.414l-5.318-5.318A8.04,8.04,0,0,0,3.624,3.624,8.042,8.042,0,0,0,3.624,15Zm1.414-9.96a6.043,6.043,0,1,1-1.77,4.274A6,6,0,0,1,5.038,5.038Z" />
             </svg></button></li>
         <li><button id="nav-account" class="navicon icon-btn" type="button" title="Rezervasyonum" aria-label="Rezervasyonumu sorgula">
-            <svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 24 24" fill="#d3d3d3" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z" />
             </svg></button></li>
         <li class="respnavbar navicon">
           <button id="menu-toggle" class="menu-btn" aria-label="Menüyü aç/kapat" aria-expanded="false">
-            <svg fill="#d3d3d3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20" aria-hidden="true">
+            <svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20" aria-hidden="true">
               <rect width="18" height="2" x="3" y="6" rx=".95"></rect>
               <rect width="18" height="2" x="3" y="11" rx=".95"></rect>
               <rect width="18" height="2" x="3" y="16" rx=".95"></rect>
@@ -545,6 +569,7 @@
   </div>
 
   <script src="js/api.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/main.js"></script>
   <script src="js/chatbot.js"></script>
 </body>
