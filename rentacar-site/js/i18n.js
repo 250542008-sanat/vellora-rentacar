@@ -109,7 +109,27 @@ window.VelloraI18n = (function () {
       driver: { tr: 'Ek sürücü', en: 'Additional driver', de: 'Zusatzfahrer' },
       seat: { tr: 'Bebek koltuğu', en: 'Child safety seat', de: 'Kindersitz' },
       full: { tr: 'Tam kasko', en: 'Full zero-deductible coverage', de: 'Vollkasko ohne SB' },
-      delivery: { tr: 'Adrese teslimat', en: 'Doorstep delivery', de: 'Zustellung an Wunschadresse' }
+      delivery: { tr: 'Adrese teslimat', en: 'Doorstep delivery', de: 'Zustellung an Wunschadresse' },
+      bike: { tr: 'Arka bagaj bisiklet taşıyıcı', en: 'Rear trunk bike carrier', de: 'Heck-Fahrradträger' },
+      roofbox: { tr: 'Tavan port bagaj (420 Lt)', en: 'Aerodynamic roof box (420 L)', de: 'Dachbox (420 L)' },
+      ski: { tr: 'Kayak taşıyıcı & kar zinciri', en: 'Ski rack & snow chains', de: 'Skiträger & Schneeketten' },
+      wifi: { tr: 'Araç içi 5G Wi-Fi & şarj kiti', en: 'In-car 5G Wi-Fi & charger kit', de: '5G-WLAN & Lade-Kit' },
+      pet: { tr: 'Evcil hayvan koltuk koruma kiti', en: 'Pet seat hammock & harness kit', de: 'Haustier-Schutzpaket' },
+      cooler: { tr: '12V araç içi mini soğutucu dolap', en: '12V mini travel cooler', de: '12V Mini-Reisekühlbox' },
+      hgs: { tr: 'Hızlı geçiş HGS & otoyol paketi', en: 'Fast-track HGS highway pass', de: 'HGS Maut- & Brückenpaket' }
+    },
+    extraNamesToKey: {
+      'Ek sürücü': 'driver',
+      'Bebek koltuğu': 'seat',
+      'Tam kasko': 'full',
+      'Adrese teslimat': 'delivery',
+      'Arka bagaj bisiklet taşıyıcı': 'bike',
+      'Tavan port bagaj (420 Lt)': 'roofbox',
+      'Kayak taşıyıcı & kar zinciri': 'ski',
+      'Araç içi 5G Wi-Fi & şarj kiti': 'wifi',
+      'Evcil hayvan koltuk koruma kiti': 'pet',
+      '12V araç içi mini soğutucu dolap': 'cooler',
+      'Hızlı geçiş HGS & otoyol paketi': 'hgs'
     },
     locs: {
       'Elazığ Havalimanı': { en: 'Elazığ Airport', de: 'Flughafen Elazığ' },
@@ -204,6 +224,25 @@ window.VelloraI18n = (function () {
       resConfirmedSub: 'Aşağıdaki kodu ve telefon numaranızı saklayın. Rezervasyonu bunlarla sorgulayabilir veya iptal edebilirsiniz.',
       copyCode: 'Kodu kopyala', copiedCode: 'Kopyalandı',
       statusActive: 'Aktif', statusCancelled: 'İptal edildi',
+      rowCustomer: 'Müşteri', rowPayment: 'Ödeme',
+      payPaidCard: 'Online Kart (•••• {last4}) · Ödendi',
+      payPaidOnline: 'Online Kredi Kartı · Ödendi',
+      payAtPickupBadge: 'Teslimatta POS ile Ödenecek',
+      paySectionTitle: 'Ödeme Yöntemi', paySslBadge: '🔒 256-bit SSL & 3D Secure',
+      payOnlineTitle: 'Online Kredi / Banka Kartı', payOnlineSub: 'Anında onay · 3D Secure güvencesi',
+      payPickupTitle: 'Teslimatta Ödeme (POS)', payPickupSub: 'Şubede veya kapıda kredi kartı ile',
+      cardVisHolderLbl: 'KART SAHİBİ', cardVisHolderDef: 'AD SOYAD',
+      cardVisExpLbl: 'SON KULL.', cardVisExpDef: 'AA/YY',
+      lblCardHolder: 'Kart üzerindeki ad soyad', phCardHolder: 'AYŞE YILMAZ',
+      lblCardNumber: 'Kart numarası', lblCardExpiry: 'Son kullanma (AA/YY)', phCardExpiry: '08/29',
+      lblCardCvv: 'CVV güvenlik kodu',
+      cardSecNote: 'Kart numaranız ve CVV kodunuz sunucuda asla saklanmaz; yalnızca makbuz için son 4 hane kaydedilir.',
+      pickupPosNote: 'Rezervasyonunuz hemen kesinleşir. Kiralama tutarı, araç teslimi sırasında şubemizde veya kapıda mobil POS cihazı ile sürücü adına kayıtlı kredi kartından tahsil edilir.',
+      errCardHolder: 'Kart üzerindeki ad ve soyadı girin.',
+      errCardNumber: 'Geçerli 16 haneli kart numarası girin.',
+      errCardExpiry: 'Son kullanma tarihini AA/YY biçiminde girin.',
+      errCardExpired: 'Kartın son kullanma tarihi geçmiş.',
+      errCardCvv: 'Geçerli 3 veya 4 haneli CVV girin.',
       rowVehicle: 'Araç', rowPlate: 'Plaka', rowLocation: 'Teslim noktası', rowDate: 'Tarih',
       rowExtras: 'Ek hizmetler', rowAddress: 'Teslimat adresi', rowDiscount: 'İndirim', rowTotal: 'Toplam',
       freeTag: ' (ücretsiz)', cancelBtn: 'Rezervasyonu iptal et',
@@ -321,6 +360,25 @@ window.VelloraI18n = (function () {
       resConfirmedSub: 'Save your booking code and phone number below to look up or cancel anytime.',
       copyCode: 'Copy Code', copiedCode: 'Copied',
       statusActive: 'Active', statusCancelled: 'Cancelled',
+      rowCustomer: 'Renter', rowPayment: 'Payment',
+      payPaidCard: 'Online Card (•••• {last4}) · Paid',
+      payPaidOnline: 'Online Card · Paid',
+      payAtPickupBadge: 'Pay at Pickup (POS)',
+      paySectionTitle: 'Payment Method', paySslBadge: '🔒 256-bit SSL & 3D Secure',
+      payOnlineTitle: 'Online Credit / Debit Card', payOnlineSub: 'Instant confirmation · 3D Secure',
+      payPickupTitle: 'Pay at Pickup (POS)', payPickupSub: 'By credit card at branch or doorstep',
+      cardVisHolderLbl: 'CARDHOLDER', cardVisHolderDef: 'FULL NAME',
+      cardVisExpLbl: 'EXPIRES', cardVisExpDef: 'MM/YY',
+      lblCardHolder: 'Cardholder Name', phCardHolder: 'JANE DOE',
+      lblCardNumber: 'Card Number', lblCardExpiry: 'Expiry Date (MM/YY)', phCardExpiry: '08/29',
+      lblCardCvv: 'CVV Security Code',
+      cardSecNote: 'Your full card number and CVV are never stored on our server; only the last 4 digits are kept for your receipt.',
+      pickupPosNote: 'Your reservation is confirmed immediately. Payment is collected via POS terminal using a credit card in the driver’s name upon pickup or doorstep delivery.',
+      errCardHolder: 'Please enter the cardholder’s first and last name.',
+      errCardNumber: 'Please enter a valid 16-digit card number.',
+      errCardExpiry: 'Enter expiry date as MM/YY.',
+      errCardExpired: 'This card has expired.',
+      errCardCvv: 'Enter a valid 3 or 4-digit CVV code.',
       rowVehicle: 'Vehicle', rowPlate: 'License Plate', rowLocation: 'Pickup Hub', rowDate: 'Schedule',
       rowExtras: 'Extras', rowAddress: 'Delivery Address', rowDiscount: 'Discount', rowTotal: 'Total',
       freeTag: ' (free)', cancelBtn: 'Cancel Reservation',
@@ -438,6 +496,25 @@ window.VelloraI18n = (function () {
       resConfirmedSub: 'Bewahren Sie Ihren Buchungscode und Ihre Telefonnummer zur Abfrage oder Stornierung auf.',
       copyCode: 'Code kopieren', copiedCode: 'Kopiert',
       statusActive: 'Aktiv', statusCancelled: 'Storniert',
+      rowCustomer: 'Mieter', rowPayment: 'Zahlung',
+      payPaidCard: 'Online-Karte (•••• {last4}) · Bezahlt',
+      payPaidOnline: 'Online-Kreditkarte · Bezahlt',
+      payAtPickupBadge: 'Zahlung bei Abholung (POS)',
+      paySectionTitle: 'Zahlungsart', paySslBadge: '🔒 256-Bit-SSL & 3D Secure',
+      payOnlineTitle: 'Online per Kredit- / Debitkarte', payOnlineSub: 'Sofortbestätigung · 3D Secure',
+      payPickupTitle: 'Zahlung bei Übergabe (POS)', payPickupSub: 'Per Kreditkarte in der Filiale oder an der Tür',
+      cardVisHolderLbl: 'KARTENINHABER', cardVisHolderDef: 'VOR- NACHNAME',
+      cardVisExpLbl: 'GÜLTIG BIS', cardVisExpDef: 'MM/JJ',
+      lblCardHolder: 'Karteninhaber', phCardHolder: 'MAX MUSTERMANN',
+      lblCardNumber: 'Kartennummer', lblCardExpiry: 'Gültig bis (MM/JJ)', phCardExpiry: '08/29',
+      lblCardCvv: 'CVV-Prüfziffer',
+      cardSecNote: 'Ihre vollständige Kartennummer und CVV werden niemals gespeichert; lediglich die letzten 4 Ziffern erscheinen auf dem Beleg.',
+      pickupPosNote: 'Ihre Buchung wird sofort bestätigt. Die Zahlung erfolgt bei Fahrzeugübergabe bequem per POS-Terminal mit Kreditkarte.',
+      errCardHolder: 'Bitte Vor- und Nachnamen des Karteninhabers eingeben.',
+      errCardNumber: 'Bitte gültige 16-stellige Kartennummer eingeben.',
+      errCardExpiry: 'Ablaufdatum im Format MM/JJ eingeben.',
+      errCardExpired: 'Diese Karte ist abgelaufen.',
+      errCardCvv: 'Bitte gültige 3- oder 4-stellige CVV eingeben.',
       rowVehicle: 'Fahrzeug', rowPlate: 'Kennzeichen', rowLocation: 'Station', rowDate: 'Zeitraum',
       rowExtras: 'Extras', rowAddress: 'Zustelladresse', rowDiscount: 'Rabatt', rowTotal: 'Gesamt',
       freeTag: ' (kostenlos)', cancelBtn: 'Buchung stornieren',
@@ -593,8 +670,38 @@ window.VelloraI18n = (function () {
 
   function extraName(extraObj) {
     if (!extraObj) return '';
-    var x = DATA_TR.extras[extraObj.key];
+    var k = extraObj.key || DATA_TR.extraNamesToKey[extraObj.name];
+    var x = k ? DATA_TR.extras[k] : null;
     return (x && x[currentLang]) || extraObj.name;
+  }
+
+  function payBadge(r) {
+    if (!r || r.payment_method === 'pay_at_pickup') return t('payAtPickupBadge');
+    if (r.card_last4) return t('payPaidCard', { last4: r.card_last4 });
+    return t('payPaidOnline');
+  }
+
+  function errMsg(raw) {
+    var msg = String(raw || '');
+    if (currentLang === 'tr' || !msg) return msg;
+    var map = [
+      ['eşleşen rezervasyon bulunamadı', { en: 'No reservation found matching this code and phone number.', de: 'Keine Buchung mit diesem Code und dieser Telefonnummer gefunden.' }],
+      ['modelden bu tarihlerde', { en: 'No available vehicles of this model at this hub for your selected dates. Try another model or date.', de: 'Kein Fahrzeug dieses Modells im gewählten Zeitraum verfügbar. Bitte anderes Modell oder Datum wählen.' }],
+      ['müsait araç kalmadı', { en: 'No available vehicles in this class for your selected dates. Please try another date or class.', de: 'Keine Fahrzeuge in dieser Klasse im gewählten Zeitraum verfügbar. Bitte anderes Datum wählen.' }],
+      ['zaten iptal', { en: 'This reservation has already been cancelled.', de: 'Diese Buchung wurde bereits storniert.' }],
+      ['Ücretsiz iptal süresi', { en: 'Free cancellation window (24h before pickup) has expired. Please call 0850 000 00 00.', de: 'Kostenlose Stornierungsfrist (24 Std. vor Abholung) abgelaufen. Bitte 0850 000 00 00 anrufen.' }],
+      ['Alış tarihi geçmişte', { en: 'Pickup date cannot be in the past.', de: 'Abholdatum darf nicht in der Vergangenheit liegen.' }],
+      ['sonra olmalı', { en: 'Return date must be after pickup date.', de: 'Rückgabedatum muss nach dem Abholdatum liegen.' }],
+      ['Kart üzerindeki', { en: 'Please enter the cardholder’s first and last name.', de: 'Bitte Vor- und Nachnamen des Karteninhabers eingeben.' }],
+      ['16 haneli kart', { en: 'Please enter a valid 16-digit card number.', de: 'Bitte gültige 16-stellige Kartennummer eingeben.' }],
+      ['son kullanma tarihi geçmiş', { en: 'This card has expired.', de: 'Diese Karte ist abgelaufen.' }],
+      ['AA/YY', { en: 'Enter expiry date as MM/YY.', de: 'Ablaufdatum im Format MM/JJ eingeben.' }],
+      ['CVV', { en: 'Enter a valid 3 or 4-digit CVV code.', de: 'Bitte gültige CVV-Prüfziffer eingeben.' }]
+    ];
+    for (var i = 0; i < map.length; i++) {
+      if (msg.indexOf(map[i][0]) > -1) return map[i][1][currentLang] || msg;
+    }
+    return msg;
   }
 
   function locName(name) {
@@ -775,12 +882,49 @@ window.VelloraI18n = (function () {
     setText('label[for="address"]', t('lblAddress'));
     var addr = document.getElementById('address'); if (addr) addr.placeholder = t('phAddress');
 
+    // Ödeme alanı çevirileri
+    setText('#pay-section-title', t('paySectionTitle'));
+    setText('#pay-ssl-badge', t('paySslBadge'));
+    setText('#pay-online-title', t('payOnlineTitle'));
+    setText('#pay-online-sub', t('payOnlineSub'));
+    setText('#pay-pickup-title', t('payPickupTitle'));
+    setText('#pay-pickup-sub', t('payPickupSub'));
+    setText('#card-lbl-holder-vis', t('cardVisHolderLbl'));
+    setText('#card-lbl-exp-vis', t('cardVisExpLbl'));
+    var chInput = document.getElementById('card-holder');
+    var chPrev = document.getElementById('card-preview-holder');
+    if (chPrev && (!chInput || !chInput.value.trim())) chPrev.textContent = t('cardVisHolderDef');
+    var ceInput = document.getElementById('card-expiry');
+    var cePrev = document.getElementById('card-preview-exp');
+    if (cePrev && (!ceInput || !ceInput.value.trim())) cePrev.textContent = t('cardVisExpDef');
+    setText('label[for="card-holder"]', t('lblCardHolder'));
+    if (chInput) chInput.placeholder = t('phCardHolder');
+    setText('label[for="card-number"]', t('lblCardNumber'));
+    setText('label[for="card-expiry"]', t('lblCardExpiry'));
+    if (ceInput) ceInput.placeholder = t('phCardExpiry');
+    setText('label[for="card-cvv"]', t('lblCardCvv'));
+    setText('#card-sec-note', t('cardSecNote'));
+    setText('#pickup-pos-note', t('pickupPosNote'));
+    setText('#offline-banner', t('offlineText'));
+
     var sumSpans = document.querySelectorAll('#booking-form .summary > div > span');
     if (sumSpans[0]) sumSpans[0].textContent = t('sumDuration');
     if (sumSpans[1]) sumSpans[1].textContent = t('sumDaily');
     if (sumSpans[2]) sumSpans[2].textContent = t('sumWeekend');
     if (sumSpans[3]) sumSpans[3].textContent = t('sumTotal');
     setText('#submit-booking', t('submitBooking'));
+
+    // Veriler hazırsa tüm [data-price] ve [data-extra-price] değerlerini seçili dile göre biçimlendir
+    if (window.Vellora && window.Vellora.categories && window.Vellora.categories.length) {
+      document.querySelectorAll('[data-price]').forEach(function (n) {
+        var c = window.Vellora.cat(n.getAttribute('data-price'));
+        if (c) n.textContent = window.Vellora.fmt(c.daily_price);
+      });
+      document.querySelectorAll('[data-extra-price]').forEach(function (n) {
+        var ex = (window.Vellora.extras || []).filter(function (x) { return x.key === n.getAttribute('data-extra-price'); })[0];
+        if (ex) n.textContent = window.Vellora.fmt(ex.price);
+      });
+    }
 
     setText('#rezervasyonlarim .section-title', t('myBookingsTitle'));
 
@@ -920,6 +1064,8 @@ window.VelloraI18n = (function () {
     trans: trans,
     fuel: fuel,
     extraName: extraName,
+    payBadge: payBadge,
+    errMsg: errMsg,
     locName: locName,
     campaign: campaign,
     service: service,
