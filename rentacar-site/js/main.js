@@ -23,6 +23,26 @@
     if (attrs) Object.keys(attrs).forEach((k) => n.setAttribute(k, attrs[k]));
     return n;
   }
+  function carImg(rawSrc, cls, alt, extraAttrs) {
+    const src = V.carImg ? V.carImg(rawSrc) : rawSrc;
+    const attrs = Object.assign({ src: src, alt: alt != null ? alt : '', 'data-car-src': rawSrc || '' }, extraAttrs || {});
+    const img = el('img', cls, null, attrs);
+    img.addEventListener('error', function onErr() {
+      img.removeEventListener('error', onErr);
+      if (rawSrc && img.getAttribute('src') !== rawSrc) img.src = rawSrc;
+    });
+    return img;
+  }
+  function syncThemeImages() {
+    $$('img[data-car-src]').forEach((img) => {
+      const raw = img.dataset.carSrc;
+      if (!raw) return;
+      const next = V.carImg ? V.carImg(raw) : raw;
+      if (img.getAttribute('src') !== next) img.src = next;
+    });
+  }
+  syncThemeImages();
+  window.addEventListener('vellora:theme', syncThemeImages);
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const debounce = (fn, ms) => { let t; return function () { clearTimeout(t); const a = arguments; t = setTimeout(() => fn.apply(null, a), ms); }; };
 
@@ -152,6 +172,7 @@
       });
       box.appendChild(lab);
     });
+    $('#address-field').hidden = !prevChecked.has('delivery');
   }
 
   function fillPrices() {
@@ -196,7 +217,8 @@
 
   function selectedExtras() { return $$('#extras input:checked').map((i) => i.dataset.key); }
   function datesOk() { return pickup.value && dropoff.value && dropoff.value > pickup.value; }
-  const phoneLooksValid = () => /^(\+?90|0)?5\d{9}$/.test($('#phone').value.replace(/[\s()-]/g, ''));
+  const isValidTrPhone = (v) => /^(905|05|5)\d{9}$/.test(String(v || '').replace(/\D/g, ''));
+  const phoneLooksValid = () => isValidTrPhone($('#phone').value);
 
   /* Müsaitlik (sınıf ve model bazında) */
   let availSeq = 0;
@@ -242,7 +264,7 @@
     const c = V.cat(carSel.value);
     if (!c) { box.hidden = true; return; }
     const m = V.model(modelSel.value);
-    box.appendChild(el('img', null, null, { src: (m || c).image, alt: m ? m.name : cName(c) }));
+    box.appendChild(carImg((m || c).image, null, m ? m.name : cName(c)));
     const tx = el('div', 'mp-info');
     tx.appendChild(el('strong', null, m ? m.name : t('classSuffix', { name: cName(c) })));
     tx.appendChild(el('span', null, m ? cName(c) + ' · ' + mColor(m.color) + ' · ' + V.fmt(c.daily_price) + t('perDayShort') : t('previewAnyNote', { p: V.fmt(c.daily_price) })));
@@ -293,7 +315,7 @@
         renderCarOptions(); renderModelOptions(); updateHint();
         refreshQuote();
       })
-      .catch((e) => { if (seq === availSeq) { const h = $('#avail-hint'); h.className = 'hint hint-wide err'; h.textContent = e.message; } });
+      .catch((e) => { if (seq === availSeq) { const h = $('#avail-hint'); h.className = 'hint hint-wide err'; h.textContent = errStr(e); } });
   }
 
   /* Fiyat teklifi */
@@ -321,7 +343,7 @@
         if (q.lines.some((l) => l.key === 'delivery')) notes.push(t('noteDeliveryIncluded'));
         showQuote(q, notes.join(' '));
       })
-      .catch((e) => { if (seq === quoteSeq) showQuote(null, e.message, true); });
+      .catch((e) => { if (seq === quoteSeq) showQuote(null, errStr(e), true); });
   }
 
   pickup.addEventListener('change', () => {
@@ -441,7 +463,7 @@
   /* ---------- Doğrulama ---------- */
   const rules = {
     fullname: (v) => (v.trim().split(/\s+/).length >= 2 && v.trim().length >= 5 ? '' : t('errFullname')),
-    phone: (v) => (/^(\+?90|0)?5\d{9}$/.test(v.replace(/[\s()-]/g, '')) ? '' : t('errPhone')),
+    phone: (v) => (isValidTrPhone(v) ? '' : t('errPhone')),
     email: (v) => (!v.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? '' : t('errEmail')),
     location: (v) => (v ? '' : t('errLocation')),
     car: (v) => (v ? '' : t('errCar')),
@@ -499,7 +521,7 @@
     head.appendChild(el('span', 'res-code', r.code));
     head.appendChild(el('span', 'res-badge ' + r.status, r.status === 'active' ? t('statusActive') : t('statusCancelled')));
     c.appendChild(head);
-    if (r.image) c.appendChild(el('img', 'res-img', null, { src: r.image, alt: r.model }));
+    if (r.image) c.appendChild(carImg(r.image, 'res-img', r.model));
     if (r.customer) c.appendChild(row(t('rowCustomer'), r.customer));
     const catObj = V.catByName ? V.catByName(r.category) : null;
     c.appendChild(row(t('rowVehicle'), (catObj ? cName(catObj) : r.category) + ' · ' + r.model + ' (' + mColor(r.color) + ', ' + r.year + ')'));
@@ -609,7 +631,9 @@
     }).then(() => { btn.disabled = false; });
   });
 
-  function showResult(res) {
+  let lastBookingRes = null;
+  function showResult(res, scroll) {
+    lastBookingRes = res;
     const box = $('#booking-result');
     box.innerHTML = '';
     box.appendChild(el('h3', null, t('resConfirmed')));
@@ -627,7 +651,7 @@
     });
     box.appendChild(copy);
     box.hidden = false;
-    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   /* ---------- Filo kataloğu (sınıflara göre sekmeler, model kartları) ---------- */
@@ -656,7 +680,7 @@
       const c = V.cat(m.category);
       const card = el('article', 'car-card', null, { id: 'car-' + m.id });
       const pic = el('button', 'car-pic', null, { type: 'button', 'aria-label': m.name + ' ' + t('detailShort') });
-      pic.appendChild(el('img', null, null, { src: m.image, alt: m.name, loading: 'lazy' }));
+      pic.appendChild(carImg(m.image, null, m.name, { loading: 'lazy' }));
       pic.addEventListener('click', () => openDetail(m.category, m.id));
       card.appendChild(pic);
       const body = el('div', 'car-body');
@@ -692,7 +716,7 @@
     const m = modelId ? V.model(modelId) : (ms[0] || null);
     const title = m ? m.name : cName(c);
     const w = el('div', 'detail');
-    w.appendChild(el('img', 'detail-img', null, { src: (m || c).image, alt: title }));
+    w.appendChild(carImg((m || c).image, 'detail-img', title));
     const side = el('div', 'detail-side');
     side.appendChild(modalTitle(title));
     if (m) side.appendChild(el('p', 'detail-cat', t('classSuffix', { name: cName(c) }) + ' · ' + mColor(m.color)));
@@ -710,7 +734,7 @@
       const th = el('div', 'thumbs');
       ms.forEach((x) => {
         const tb = el('button', 'thumb' + (m && m.id === x.id ? ' active' : ''), null, { type: 'button', title: x.name, 'aria-label': x.name });
-        tb.appendChild(el('img', null, null, { src: x.image, alt: '' }));
+        tb.appendChild(carImg(x.image, null, ''));
         tb.appendChild(el('span', null, x.name));
         tb.addEventListener('click', () => openDetail(slug, x.id));
         th.appendChild(tb);
@@ -746,7 +770,7 @@
       found.forEach((m) => {
         const c = V.cat(m.category);
         const b = el('button', 'search-row', null, { type: 'button', id: 'search-' + m.id });
-        b.appendChild(el('img', null, null, { src: m.image, alt: '' }));
+        b.appendChild(carImg(m.image, null, ''));
         const tx = el('span', 'search-text');
         tx.appendChild(el('strong', null, m.name));
         tx.appendChild(el('small', null, cName(c) + ' · ' + mColor(m.color) + ' · ' + t('seatsUnit', { n: c.seats }) + ' · ' + cTrans(c.transmission) + ' · ' + cFuel(c.fuel)));
@@ -936,7 +960,7 @@
     const btn = $('#support-submit'); btn.disabled = true;
     V.post('/api/messages', { name: $('#s-name').value, phone: $('#s-phone').value, message: $('#s-message').value })
       .then(() => { m.textContent = t('supportSent'); m.classList.add('ok'); sf.reset(); })
-      .catch((err) => { m.textContent = err.message; m.classList.add('err'); })
+      .catch((err) => { m.textContent = errStr(err); m.classList.add('err'); })
       .then(() => { btn.disabled = false; });
   });
 
@@ -976,8 +1000,10 @@
       if (!c) return;
 
       const applyContent = () => {
-        $('#feat-img').src = m.image;
-        $('#feat-img').alt = m.name;
+        const featImg = $('#feat-img');
+        featImg.dataset.carSrc = m.image;
+        featImg.src = V.carImg ? V.carImg(m.image) : m.image;
+        featImg.alt = m.name;
         $('#feat-badge').textContent = cName(c);
         $('#feat-counter').textContent = '0' + (featIdx + 1) + ' / 0' + picks.length;
         $('#feat-cat').textContent = t('classSuffix', { name: cName(c) }) + ' · ' + mColor(m.color);
@@ -1031,7 +1057,7 @@
       picks.forEach((m, i) => {
         const c = V.cat(m.category);
         const pill = el('button', 'featured-pill' + (i === featIdx ? ' active' : ''), null, { type: 'button', 'aria-label': m.name });
-        pill.appendChild(el('img', null, null, { src: m.image, alt: '' }));
+        pill.appendChild(carImg(m.image, null, ''));
         const txt = el('span', 'featured-pill-txt');
         txt.appendChild(el('strong', null, m.name));
         txt.appendChild(el('small', null, V.fmt(c.daily_price) + t('perDayShort')));
@@ -1135,7 +1161,7 @@
     const cat = V.cat(c.slug);
     const w = el('div', 'info');
     w.appendChild(modalTitle(c.title));
-    w.appendChild(el('img', 'detail-img', null, { src: c.image, alt: c.segment }));
+    w.appendChild(carImg(c.image, 'detail-img', c.segment));
     w.appendChild(el('p', 'detail-cat', c.models));
     w.appendChild(el('p', 'detail-desc', c.desc));
     const ul = el('ul', 'info-list');
@@ -1268,7 +1294,7 @@
 
         const card = el('article', 'pk-card');
         const media = el('div', 'pk-media');
-        media.appendChild(el('img', null, null, { src: c.image, alt: c.title, loading: 'lazy' }));
+        media.appendChild(carImg(c.image, null, c.title, { loading: 'lazy' }));
         media.appendChild(el('span', 'pk-pill-left', c.badge));
         media.appendChild(el('span', 'pk-pill-right', cat ? cName(cat) : c.segment));
         media.appendChild(el('span', 'pk-model-line', c.models));
@@ -1556,6 +1582,7 @@
       const n = document.getElementById(name);
       if (n && n.closest('.field') && n.closest('.field').classList.contains('invalid')) validateField(name);
     });
+    if (!$('#booking-result').hidden && lastBookingRes) showResult(lastBookingRes, false);
     renderMine();
   });
 

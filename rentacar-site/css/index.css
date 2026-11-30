@@ -15,13 +15,13 @@
 }
 
 html[data-theme="light"] {
-    --bg: #cfd7e2;
-    --bg-2: #c2ccd9;
-    --card: #dde4ee;
-    --surface-2: #e6ecf3;
-    --line: rgba(15, 23, 42, 0.12);
+    --bg: #e6ecf4;
+    --bg-2: #dbe3ee;
+    --card: #f2f6fb;
+    --surface-2: #ffffff;
+    --line: rgba(15, 23, 42, 0.11);
     --text: #0f172a;
-    --muted: #3b4759;
+    --muted: #475569;
     --accent: #0d9488;
     --accent-2: #0284c7;
     --danger: #dc2626;
@@ -723,6 +723,36 @@ nav.scrolled {
 .promo2 { background-image: url("../images/luxury.png"); }
 .promo3 { background-image: url("../images/app.png"); background-position: center; }
 .promo4 { background-image: url("../images/hero-sedan.png"); background-position: 30% 85%; }
+
+/* Açık temada 4'lü vitrin kartları da siyah kutu yerine kendi açık stüdyo görsellerini kullanır */
+html[data-theme="light"] .promo {
+    background-color: #e6ecf4;
+    color: #0f172a;
+    border-color: rgba(15, 23, 42, 0.11);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme="light"] .promo::after {
+    background: linear-gradient(180deg, rgba(236, 241, 248, 0.94) 0%, rgba(236, 241, 248, 0.55) 34%, rgba(236, 241, 248, 0) 58%);
+}
+
+html[data-theme="light"] .promo .mp-default-text > span {
+    color: #334155;
+}
+
+html[data-theme="light"] .promo .mainpagelink a {
+    color: #0284c7;
+    font-weight: 600;
+}
+
+html[data-theme="light"] .promo .mainpagelink a:hover {
+    color: #0d9488;
+}
+
+html[data-theme="light"] .promo1 { background-image: url("../images/light/economy.jpg"); background-position: center bottom; }
+html[data-theme="light"] .promo2 { background-image: url("../images/light/luxury.jpg"); background-position: center bottom; }
+html[data-theme="light"] .promo3 { background-image: url("../images/light/app.jpg"); background-position: center bottom; }
+html[data-theme="light"] .promo4 { background-image: url("../images/light/hero-sedan.jpg"); background-position: center bottom; }
 
 /* ===== Özellikler ===== */
 
