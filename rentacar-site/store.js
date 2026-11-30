@@ -69,7 +69,7 @@ function getModels() {
     FROM models m JOIN categories c ON c.id = m.category_id ORDER BY c.daily_price, m.id`).all()
     .map((m) => Object.assign(m, { image: imgPath(m.image, cats[m.category_id].image) }));
 }
-const getLocations = () => db.prepare('SELECT * FROM locations ORDER BY id').all();
+const getLocations = () => db.prepare("SELECT * FROM locations ORDER BY CASE WHEN city = 'Elazığ' THEN 0 ELSE 1 END, id").all();
 const getExtras = () => db.prepare('SELECT * FROM extras ORDER BY id').all();
 
 function getStats() {
