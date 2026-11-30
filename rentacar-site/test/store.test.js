@@ -140,9 +140,10 @@ test('yönetim özeti araç, müşteri, fiyat güncelleme ve yeni araç eklemeyi
   assert.ok(o.stats.maintenance >= 2);
   assert.ok(o.customers.length >= 1);
 
-  const added = store.addVehicle({ model_id: o.models[0].id, location_id: 1, plate: '23 VLR 999', year: 2025 });
+  const added = store.addVehicle({ model_id: o.models[0].id, location_id: 1, plate: '23vlr999', year: 2025 });
   assert.strictEqual(added.plate, '23 VLR 999');
   assert.throws(() => store.addVehicle({ model_id: o.models[0].id, location_id: 1, plate: '23 VLR 999', year: 2025 }), /zaten kayıtlı/);
+  assert.strictEqual(store.deleteVehicle(added.id).ok, true);
 
   // Yeni model + görsel yükleme (1x1 geçerli PNG) ve geçersiz görsel reddi
   const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -151,6 +152,7 @@ test('yönetim özeti araç, müşteri, fiyat güncelleme ve yeni araç eklemeyi
   assert.ok(addedNew.image && addedNew.image.startsWith('images/models/custom-'));
   // Testin oluşturduğu geçici görsel dosyasını temizle
   fs.unlinkSync(path.join(__dirname, '..', addedNew.image));
+  assert.strictEqual(store.deleteVehicle(addedNew.id).ok, true);
 
   const cat = o.categories[0];
   const upd = store.updateCategoryPrice(cat.id, cat.daily_price + 50);
@@ -187,6 +189,8 @@ test('aynı telefonla farklı isimde yeni rezervasyon eski rezervasyon adını d
   assert.strictEqual(look1.payment_method, 'online_card');
   assert.strictEqual(look1.card_last4, '9012');
   assert.strictEqual(look2.payment_method, 'pay_at_pickup');
+  assert.strictEqual(look2.payment_status, 'pay_at_pickup');
+  assert.strictEqual(store.markReservationPaid(r2.reservation.code).payment_status, 'paid');
 
   assert.throws(() => store.createReservation(body({
     fullname: 'Test Kişi', phone: '0539 111 22 33', location: 1, category: 'sedan',

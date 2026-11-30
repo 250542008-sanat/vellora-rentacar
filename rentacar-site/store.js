@@ -372,8 +372,9 @@ function adminOverview() {
     ORDER BY l.id, c.daily_price, m.id`).all(today, today);
   const customers = db.prepare(`
     SELECT c.id, c.full_name, c.phone, c.email, c.created_at,
+      COALESCE(GROUP_CONCAT(DISTINCT NULLIF(TRIM(r.customer_name), '')), c.full_name) AS booking_names,
       COUNT(r.id) AS total_bookings,
-      SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_bookings,
+      COALESCE(SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END), 0) AS active_bookings,
       COALESCE(SUM(CASE WHEN r.status = 'active' THEN r.total ELSE 0 END), 0) AS total_spent
     FROM customers c
     LEFT JOIN reservations r ON r.customer_id = c.id
@@ -430,14 +431,43 @@ function saveModelImage(dataUrl) {
   return { rel, full };
 }
 
+function markReservationPaid(code) {
+  const row = db.prepare(RES_SELECT + ' WHERE r.code = ?').get(String(code || '').trim().toUpperCase());
+  if (!row) throw new ApiError(404, 'Rezervasyon bulunamadı.');
+  if (row.status === 'cancelled') throw new ApiError(409, 'İptal edilmiş rezervasyon için tahsilat yapılamaz.');
+  db.prepare("UPDATE reservations SET payment_status = 'paid' WHERE id = ?").run(row.id);
+  return view(db.prepare(RES_SELECT + ' WHERE r.id = ?').get(row.id), true);
+}
+
+function deleteVehicle(id) {
+  const vid = Number(id);
+  const veh = db.prepare('SELECT id, plate FROM vehicles WHERE id = ?').get(vid);
+  if (!veh) throw new ApiError(404, 'Araç bulunamadı.');
+  const activeRes = db.prepare("SELECT 1 FROM reservations WHERE vehicle_id = ? AND status = 'active'").get(vid);
+  if (activeRes) throw new ApiError(409, 'Bu araca ait aktif rezervasyon bulunduğu için silinemez. Önce bakıma alabilirsiniz.');
+  const anyRes = db.prepare('SELECT 1 FROM reservations WHERE vehicle_id = ?').get(vid);
+  if (anyRes) throw new ApiError(409, 'Geçmiş rezervasyon kaydı bulunan araç silinemez; durumunu "Bakımda" yapabilirsiniz.');
+  db.prepare('DELETE FROM vehicles WHERE id = ?').run(vid);
+  return { ok: true, plate: veh.plate };
+}
+
+function normalizeTrPlate(raw) {
+  const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const compact = cleaned.replace(/\s+/g, '');
+  const m = compact.match(/^([0-9]{2})([A-Z]{1,3})([0-9]{2,4})$/);
+  return m ? `${m[1]} ${m[2]} ${m[3]}` : null;
+}
+
 function addVehicle(b) {
   const locId = Number(b.location_id);
   const year = Number(b.year);
-  const plate = String(b.plate || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const plate = normalizeTrPlate(b.plate);
   if (!db.prepare('SELECT id FROM locations WHERE id = ?').get(locId)) throw new ApiError(400, 'Geçerli bir teslim noktası seçin.');
-  if (!/^[0-9]{2}\s?[A-Z]{1,3}\s?[0-9]{2,4}$/.test(plate)) throw new ApiError(400, 'Geçerli bir Türkiye plakası girin (örn. 23 VLR 250).');
+  if (!plate) throw new ApiError(400, 'Geçerli bir Türkiye plakası girin (örn. 23 VLR 250).');
   if (!Number.isInteger(year) || year < 2018 || year > 2027) throw new ApiError(400, 'Model yılı 2018-2027 arasında olmalı.');
-  if (db.prepare('SELECT id FROM vehicles WHERE plate = ?').get(plate)) throw new ApiError(409, 'Bu plaka zaten kayıtlı.');
+  if (db.prepare('SELECT id FROM vehicles WHERE REPLACE(UPPER(plate), \' \', \'\') = ?').get(plate.replace(/\s+/g, ''))) {
+    throw new ApiError(409, 'Bu plaka zaten kayıtlı.');
+  }
 
   const isNewModel = Boolean(b.new_model);
   let savedImg = null;
@@ -454,8 +484,10 @@ function addVehicle(b) {
       const mColor = String(b.model_color || '').trim();
       if (mName.length < 3 || mName.length > 60) throw new ApiError(400, 'Model adı 3-60 karakter arasında olmalı.');
       if (mColor.length < 2 || mColor.length > 30) throw new ApiError(400, 'Renk bilgisi girin.');
-      if (db.prepare('SELECT id FROM models WHERE LOWER(name) = LOWER(?)').get(mName)) {
-        throw new ApiError(409, 'Bu model adı zaten mevcut. "Mevcut Model" seçeneğini kullanın.');
+      const dupModel = db.prepare('SELECT id, name FROM models').all()
+        .find((row) => row.name.toLocaleLowerCase('tr') === mName.toLocaleLowerCase('tr'));
+      if (dupModel) {
+        throw new ApiError(409, 'Bu model adı zaten mevcut. "Mevcut Modele Araç Ekle" seçeneğini kullanın.');
       }
       const imgRel = savedImg ? savedImg.rel : cat.image;
       modelId = Number(db.prepare('INSERT INTO models (category_id, name, color, image) VALUES (?, ?, ?, ?)').run(catId, mName, mColor, imgRel).lastInsertRowid);
@@ -506,6 +538,6 @@ function chatKnowledge() {
 module.exports = {
   ApiError, bootstrap, getCategories, getModels, getLocations, getExtras, availability, quote,
   createReservation, lookup, mine, cancel, addMessage, addChatLog, adminOverview, setVehicleStatus,
-  addVehicle, updateCategoryPrice, deleteMessage, chatKnowledge,
+  addVehicle, deleteVehicle, markReservationPaid, updateCategoryPrice, deleteMessage, chatKnowledge,
   FREE_CANCEL_HOURS, WEEKEND_DISCOUNT
 };

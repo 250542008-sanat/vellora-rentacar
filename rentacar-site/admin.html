@@ -9,22 +9,26 @@
   <link rel="stylesheet" href="css/app.css">
   <script>try{var _t=localStorage.getItem('vellora_theme');if(_t==='light'||_t==='dark')document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script>
   <style>
-    body { background: var(--bg); color: var(--text); padding: 24px 20px 70px; }
-    .adm { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+    body { background: var(--bg); color: var(--text); padding: 24px 20px 70px; min-height: 100vh; }
+    .adm { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
     .adm[hidden], .login-wrap[hidden] { display: none; }
 
     /* Giriş ekranı */
     .login-wrap { min-height: calc(100vh - 100px); display: flex; align-items: center; justify-content: center; }
-    .login-card { width: min(420px, 100%); padding: 32px 28px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .65); display: flex; flex-direction: column; gap: 16px; }
-    .login-brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; }
+    .login-card { position: relative; width: min(430px, 100%); padding: 34px 28px 28px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, .28); display: flex; flex-direction: column; gap: 15px; }
+    .login-top-actions { position: absolute; top: 14px; right: 14px; }
+    .login-brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 2px; }
     .login-brand .logo-text { font-size: 24px; }
-    .login-card h1 { font-size: 21px; text-align: center; }
+    .login-card h1 { font-size: 21px; text-align: center; color: var(--text); }
     .login-sub { margin: 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.5; }
+    .login-demo-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 11px; background: var(--surface-2); border: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+    .login-demo-hint button { font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--accent); cursor: pointer; }
+    .login-demo-hint button:hover { border-color: var(--accent); }
     .login-form { display: flex; flex-direction: column; gap: 13px; }
     .login-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
-    .login-form input { font-family: inherit; font-size: 15px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #09090c; color: var(--text); outline: none; }
+    .login-form input { font-family: inherit; font-size: 15px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); outline: none; }
     .login-form input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45, 212, 191, .16); }
-    .login-back { text-align: center; font-size: 13px; }
+    .login-back { text-align: center; font-size: 13px; margin: 2px 0 0; }
 
     /* Üst bar */
     .adm-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -32,67 +36,79 @@
     .adm-brand a { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
     .adm-brand .logo-text { font-size: 20px; }
     .adm-pill { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; padding: 4px 10px; border-radius: 999px; background: rgba(45, 212, 191, .14); color: var(--accent); }
-    .adm-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .adm-btn { font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; text-decoration: none; transition: all .2s ease; }
+    .adm-actions { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+    .adm-btn { font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 15px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all .2s ease; }
     .adm-btn:hover { border-color: var(--accent); color: var(--accent); }
     .adm-btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #041311; border: 0; font-weight: 600; }
-    .adm-btn.primary:hover { filter: brightness(1.06); color: #041311; }
+    html[data-theme="light"] .adm-btn.primary { color: #ffffff; }
+    .adm-btn.primary:hover { filter: brightness(1.06); }
     .adm-btn.danger { border-color: rgba(255, 107, 107, .4); color: var(--danger); }
     .adm-btn.danger:hover { background: rgba(255, 107, 107, .14); border-color: var(--danger); }
     .adm-btn:disabled { opacity: .5; cursor: not-allowed; }
-    .adm-msg { padding: 12px 16px; border-radius: 12px; font-size: 14px; }
+
+    .adm-msg { padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 500; }
     .adm-msg[hidden] { display: none; }
-    .adm-msg.err { background: rgba(255, 107, 107, .12); border: 1px solid rgba(255, 107, 107, .4); color: #fecaca; }
-    .adm-msg.ok { background: rgba(45, 212, 191, .12); border: 1px solid rgba(45, 212, 191, .4); color: #99f6e4; }
+    .adm-msg.err { background: rgba(239, 68, 68, .14); border: 1px solid rgba(239, 68, 68, .42); color: var(--danger); }
+    .adm-msg.ok { background: rgba(20, 184, 166, .14); border: 1px solid rgba(20, 184, 166, .42); color: var(--accent); }
+
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
     .stat { padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
     .stat span { font-size: 12px; color: var(--muted); }
-    .stat strong { font-size: 24px; font-weight: 700; color: var(--accent); }
+    .stat strong { font-size: 23px; font-weight: 700; color: var(--accent); }
+
     .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
     .adm-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .adm-tab { font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 15px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all .2s ease; }
+    .adm-tab { font-family: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all .2s ease; }
     .adm-tab:hover { color: var(--text); border-color: rgba(45, 212, 191, .45); }
     .adm-tab.active { background: var(--accent); border-color: var(--accent); color: #041311; font-weight: 600; }
+    html[data-theme="light"] .adm-tab.active { color: #ffffff; }
+    .adm-tab-cnt { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .1); }
+    .adm-tab.active .adm-tab-cnt { background: rgba(0, 0, 0, .18); color: inherit; }
+
     .adm-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .filter, .sel { font-family: inherit; font-size: 13px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: #0c0c10; color: var(--text); outline: none; color-scheme: dark; }
+    .filter, .sel { font-family: inherit; font-size: 13px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); outline: none; }
     .filter { min-width: 220px; }
     .filter:focus, .sel:focus { border-color: var(--accent); }
 
     /* Yeni araç + görsel ekleme formu */
-    .add-box { padding: 22px; border-radius: 18px; background: var(--card); border: 1px solid rgba(45, 212, 191, .32); display: flex; flex-direction: column; gap: 16px; }
+    .add-box { padding: 22px; border-radius: 18px; background: var(--card); border: 1px solid rgba(45, 212, 191, .35); display: flex; flex-direction: column; gap: 16px; }
     .add-box[hidden] { display: none; }
     .mode-switch { display: flex; gap: 8px; flex-wrap: wrap; }
     .add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
     .add-box label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
     .add-box label[hidden] { display: none; }
-    .add-box input, .add-box select { font-family: inherit; font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #09090c; color: var(--text); outline: none; color-scheme: dark; }
+    .add-box input, .add-box select { font-family: inherit; font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); outline: none; }
     .add-box input:focus, .add-box select:focus { border-color: var(--accent); }
     .img-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 4px; }
     .img-upload-row label { flex: 1; min-width: 220px; }
-    .img-preview { width: 144px; height: 90px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line); background: #050507; }
+    .img-preview { width: 144px; height: 90px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line); background: #0a0c10; }
     .img-preview[hidden] { display: none; }
 
     .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-    th { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); background: #0d0d11; white-space: nowrap; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; color: var(--text); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); background: var(--bg-2); white-space: nowrap; }
     tr:last-child td { border-bottom: 0; }
-    tr:hover td { background: rgba(255, 255, 255, .02); }
+    tr:hover td { background: rgba(45, 212, 191, .04); }
     .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
-    .b-ok { background: rgba(45, 212, 191, .16); color: var(--accent); }
-    .b-warn { background: rgba(251, 191, 36, .16); color: #fbbf24; }
-    .b-err { background: rgba(255, 107, 107, .16); color: var(--danger); }
-    .b-info { background: rgba(56, 189, 248, .16); color: var(--accent-2); }
+    .b-ok { background: rgba(20, 184, 166, .16); color: var(--accent); }
+    .b-warn { background: rgba(245, 158, 11, .18); color: #d97706; }
+    html:not([data-theme="light"]) .b-warn { color: #fbbf24; }
+    .b-err { background: rgba(239, 68, 68, .16); color: var(--danger); }
+    .b-info { background: rgba(2, 132, 199, .16); color: var(--accent-2); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
     .muted { color: var(--muted); font-size: 12px; display: block; }
-    .act { font-family: inherit; font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; transition: all .2s ease; }
+    .row-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .act { font-family: inherit; font-size: 12px; font-weight: 500; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; white-space: nowrap; transition: all .2s ease; }
     .act:hover { border-color: var(--accent); color: var(--accent); }
-    .act.danger { border-color: rgba(255, 107, 107, .4); color: var(--danger); }
-    .act.danger:hover { background: rgba(255, 107, 107, .15); }
+    .act.ok { border-color: rgba(20, 184, 166, .45); color: var(--accent); }
+    .act.ok:hover { background: rgba(20, 184, 166, .14); }
+    .act.danger { border-color: rgba(239, 68, 68, .42); color: var(--danger); }
+    .act.danger:hover { background: rgba(239, 68, 68, .14); }
     .act:disabled { opacity: .45; cursor: not-allowed; }
     .price-edit { display: inline-flex; gap: 8px; align-items: center; }
-    .price-edit input { width: 110px; font-family: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: #09090c; color: var(--text); }
+    .price-edit input { width: 112px; font-family: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
     .empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: 14px; }
     @media (max-width: 720px) {
       .adm-top, .bar { flex-direction: column; align-items: stretch; }
@@ -106,6 +122,9 @@
   <!-- Yönetici Giriş Ekranı -->
   <section id="login-view" class="login-wrap">
     <div class="login-card">
+      <div class="login-top-actions">
+        <button id="login-theme-btn" class="adm-btn" type="button" title="Tema değiştir">☀ / ☾</button>
+      </div>
       <div class="login-brand">
         <svg class="logo-car" xmlns="http://www.w3.org/2000/svg" height="26" viewBox="0 0 24 24" fill="#2dd4bf" aria-hidden="true">
           <path d="M5 14l1.5-4.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 14a2 2 0 0 1 1 1.7V19a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1h-11v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3.3A2 2 0 0 1 5 14zm2.2-4-1 3h11.6l-1-3zM7 15.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" />
@@ -116,22 +135,26 @@
         </svg>
       </div>
       <h1>Yönetici Girişi</h1>
-      <p class="login-sub">Bu panel yalnızca yetkili yöneticiler içindir. Devam etmek için yönetici bilgilerinizi girin.</p>
+      <p class="login-sub">Bu panel yalnızca yerel yönetici erişimine açıktır. Devam etmek için yönetici bilgilerinizi girin.</p>
+      <div class="login-demo-hint">
+        <span>Varsayılan: <strong>admin</strong> / <strong>vellora2025</strong></span>
+        <button id="fill-demo-btn" type="button">Otomatik Doldur</button>
+      </div>
       <div id="login-err" class="adm-msg err" role="alert" hidden></div>
       <form id="login-form" class="login-form">
         <label>Kullanıcı Adı<input id="login-user" type="text" autocomplete="username" placeholder="admin" required></label>
         <label>Şifre<input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" required></label>
         <button id="login-submit" class="btn-primary" type="submit">Giriş Yap</button>
       </form>
-      <p class="login-back"><a class="site-link" href="/">← Ana sayfaya dön</a></p>
+      <p class="login-back"><a class="site-link" href="/">← Müşteri sitesine dön</a></p>
     </div>
   </section>
 
-  <!-- Yönetim Paneli (sadece giriş yapıldığında görünür) -->
+  <!-- Yönetim Paneli -->
   <div id="adm-app" class="adm" hidden>
     <header class="adm-top">
       <div class="adm-brand">
-        <a href="/" title="Ana sayfaya dön">
+        <a class="site-link" href="/" title="Müşteri sitesine dön">
           <svg class="logo-car" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" fill="#2dd4bf" aria-hidden="true">
             <path d="M5 14l1.5-4.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 14a2 2 0 0 1 1 1.7V19a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1h-11v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3.3A2 2 0 0 1 5 14zm2.2-4-1 3h11.6l-1-3zM7 15.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" />
           </svg>
@@ -143,9 +166,10 @@
         <span id="admin-user-pill" class="adm-pill">Admin</span>
       </div>
       <div class="adm-actions">
+        <button id="adm-theme-btn" class="adm-btn" type="button" title="Açık / Koyu tema değiştir">☀ / ☾ Tema</button>
         <button id="toggle-add" class="adm-btn primary" type="button">+ Yeni Araç Ekle</button>
-        <button id="refresh-btn" class="adm-btn" type="button">Yenile</button>
-        <a class="adm-btn site-link" href="/">Siteye dön</a>
+        <button id="refresh-btn" class="adm-btn" type="button">↻ Yenile</button>
+        <a class="adm-btn site-link" href="/">Siteye Dön</a>
         <button id="logout-btn" class="adm-btn danger" type="button">Çıkış Yap</button>
       </div>
     </header>
@@ -179,21 +203,16 @@
 
     <div class="bar">
       <div class="adm-tabs" role="tablist">
-        <button class="adm-tab active" type="button" data-tab="reservations">Rezervasyonlar</button>
-        <button class="adm-tab" type="button" data-tab="vehicles">Filo &amp; Araçlar</button>
-        <button class="adm-tab" type="button" data-tab="pricing">Fiyat Yönetimi</button>
-        <button class="adm-tab" type="button" data-tab="customers">Müşteriler</button>
-        <button class="adm-tab" type="button" data-tab="messages">Destek Mesajları</button>
+        <button class="adm-tab active" type="button" data-tab="reservations">Rezervasyonlar <span id="cnt-res" class="adm-tab-cnt">0</span></button>
+        <button class="adm-tab" type="button" data-tab="vehicles">Filo &amp; Araçlar <span id="cnt-veh" class="adm-tab-cnt">0</span></button>
+        <button class="adm-tab" type="button" data-tab="pricing">Fiyat Yönetimi <span id="cnt-cat" class="adm-tab-cnt">0</span></button>
+        <button class="adm-tab" type="button" data-tab="customers">Müşteriler <span id="cnt-cus" class="adm-tab-cnt">0</span></button>
+        <button class="adm-tab" type="button" data-tab="messages">Destek &amp; Vella <span id="cnt-msg" class="adm-tab-cnt">0</span></button>
       </div>
       <div class="adm-filters">
-        <select id="status-filter" class="sel" aria-label="Durum filtresi" hidden>
-          <option value="">Tüm durumlar</option>
-          <option value="active">Aktif</option>
-          <option value="maintenance">Bakımda</option>
-          <option value="rented">Bugün Kirada</option>
-        </select>
+        <select id="status-filter" class="sel" aria-label="Durum filtresi"></select>
         <select id="loc-filter" class="sel" aria-label="Nokta filtresi" hidden></select>
-        <input id="filter" class="filter" type="search" placeholder="Kod, plaka, model veya ad ara…">
+        <input id="filter" class="filter" type="search" placeholder="Kod, plaka, model veya müşteri ara…">
       </div>
     </div>
 
@@ -211,6 +230,19 @@
       var uploadedDataUrl = '';
       var $ = function (id) { return document.getElementById(id); };
       var fmt = function (n) { return Number(n || 0).toLocaleString('tr-TR') + ' ₺'; };
+
+      function toggleAdminTheme() {
+        var cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', cur);
+        try { localStorage.setItem('vellora_theme', cur); } catch (e) {}
+      }
+      $('login-theme-btn').addEventListener('click', toggleAdminTheme);
+      $('adm-theme-btn').addEventListener('click', toggleAdminTheme);
+      $('fill-demo-btn').addEventListener('click', function () {
+        $('login-user').value = 'admin';
+        $('login-pass').value = 'vellora2025';
+        $('login-pass').focus();
+      });
 
       function el(tag, cls, text) {
         var n = document.createElement(tag);
@@ -278,6 +310,36 @@
         $('add-color').required = isNew;
       }
 
+      function syncStatusFilterOptions() {
+        var sf = $('status-filter');
+        var prev = sf.value;
+        sf.innerHTML = '';
+        if (activeTab === 'reservations') {
+          sf.hidden = false;
+          [
+            ['', 'Tüm rezervasyonlar'],
+            ['active', 'Aktif'],
+            ['cancelled', 'İptal Edildi'],
+            ['unpaid', 'Teslimatta POS Bekleyen']
+          ].forEach(function (p) {
+            var o = el('option', null, p[1]); o.value = p[0]; sf.appendChild(o);
+          });
+        } else if (activeTab === 'vehicles') {
+          sf.hidden = false;
+          [
+            ['', 'Tüm durumlar'],
+            ['active', 'Müsait / Aktif'],
+            ['rented', 'Bugün Kirada'],
+            ['maintenance', 'Bakımda']
+          ].forEach(function (p) {
+            var o = el('option', null, p[1]); o.value = p[0]; sf.appendChild(o);
+          });
+        } else {
+          sf.hidden = true;
+        }
+        if (Array.from(sf.options).some(function (o) { return o.value === prev; })) sf.value = prev;
+      }
+
       function renderStats(s) {
         var box = $('stats');
         box.innerHTML = '';
@@ -288,23 +350,29 @@
           ['Bugün Kirada', s.rentedToday],
           ['Bakımda', s.maintenance],
           ['Aktif Rezervasyon', s.activeReservations],
-          ['Müşteri', s.customers],
-          ['Aktif Gelir', fmt(s.revenue)],
-          ['Destek Mesajı', s.messages]
+          ['Kayıtlı Müşteri', s.customers],
+          ['Aktif Ciro', fmt(s.revenue)],
+          ['Destek & Vella', s.messages]
         ].forEach(function (pair) {
           var card = el('div', 'stat');
           card.appendChild(el('span', null, pair[0]));
           card.appendChild(el('strong', null, String(pair[1])));
           box.appendChild(card);
         });
+
+        $('cnt-res').textContent = data ? data.reservations.length : 0;
+        $('cnt-veh').textContent = data ? data.vehicles.length : 0;
+        $('cnt-cat').textContent = data ? data.categories.length : 0;
+        $('cnt-cus').textContent = data ? (data.customers || []).length : 0;
+        $('cnt-msg').textContent = data ? data.messages.length : 0;
       }
 
       function fillSelects() {
         var ms = $('add-model'), cs = $('add-cat'), ls = $('add-loc'), lf = $('loc-filter');
         var prevModel = ms.value, prevCat = cs.value, prevAddLoc = ls.value, prevLoc = lf.value;
         ms.innerHTML = ''; cs.innerHTML = ''; ls.innerHTML = ''; lf.innerHTML = '';
-        lf.appendChild(el('option', null, 'Tüm teslim noktaları'));
-        lf.firstChild.value = '';
+        var allOpt = el('option', null, 'Tüm teslim noktaları'); allOpt.value = '';
+        lf.appendChild(allOpt);
         data.categories.forEach(function (c) {
           var o = el('option', null, c.name + ' (' + fmt(c.daily_price) + '/gün)');
           o.value = c.id;
@@ -323,10 +391,11 @@
         if (prevCat) cs.value = prevCat;
         if (prevAddLoc) ls.value = prevAddLoc;
         lf.value = prevLoc;
+        syncStatusFilterOptions();
       }
 
       function makeTable(headers, rows) {
-        if (!rows.length) return el('p', 'empty', 'Gösterilecek kayıt yok.');
+        if (!rows.length) return el('p', 'empty', 'Seçili filtreye uygun kayıt bulunamadı.');
         var t = el('table');
         var thead = el('thead');
         var tr = el('tr');
@@ -341,21 +410,24 @@
 
       function handleErr(e) {
         if (e && e.status === 401) { showLogin('Oturumunuz sona erdi. Lütfen tekrar giriş yapın.'); return; }
-        showMsg(e.message, false);
+        showMsg((e && e.message) || 'İşlem sırasında bir hata oluştu.', false);
       }
 
       function renderContent() {
         if (!data) return;
         var q = $('filter').value.trim().toLocaleLowerCase('tr');
+        var sf = $('status-filter').value;
         var out = $('content');
         out.innerHTML = '';
 
-        $('status-filter').hidden = activeTab !== 'vehicles';
         $('loc-filter').hidden = activeTab !== 'vehicles';
 
         if (activeTab === 'reservations') {
           var list = data.reservations.filter(function (r) {
-            var hay = (r.code + ' ' + r.customer + ' ' + r.phone + ' ' + r.plate + ' ' + r.model + ' ' + r.location).toLocaleLowerCase('tr');
+            if (sf === 'active' && r.status !== 'active') return false;
+            if (sf === 'cancelled' && r.status !== 'cancelled') return false;
+            if (sf === 'unpaid' && !(r.status === 'active' && r.payment_status !== 'paid')) return false;
+            var hay = (r.code + ' ' + r.customer + ' ' + (r.phone || '') + ' ' + r.plate + ' ' + r.model + ' ' + r.location).toLocaleLowerCase('tr');
             return !q || hay.indexOf(q) > -1;
           });
           out.appendChild(makeTable(
@@ -368,6 +440,7 @@
               tr.appendChild(st);
               var cu = el('td', null, r.customer);
               cu.appendChild(el('span', 'muted', r.phone || ''));
+              if (r.delivery_address) cu.appendChild(el('span', 'muted', '📍 ' + r.delivery_address));
               tr.appendChild(cu);
               var car = el('td', null, r.model + ' (' + r.color + ')');
               car.appendChild(el('span', 'muted', r.category));
@@ -377,14 +450,29 @@
               var dt = el('td', null, r.pickup + ' → ' + r.dropoff);
               dt.appendChild(el('span', 'muted', r.days + ' gün'));
               tr.appendChild(dt);
+
               var payTd = el('td');
+              var isPaid = r.payment_status === 'paid';
               var payLabel = r.payment_method === 'pay_at_pickup'
-                ? 'Teslimatta POS'
+                ? (isPaid ? 'POS Tahsil Edildi' : 'Teslimatta POS')
                 : ('Online Kart' + (r.card_last4 ? ' (•••• ' + r.card_last4 + ')' : ''));
-              payTd.appendChild(el('span', 'badge ' + (r.payment_method === 'pay_at_pickup' ? 'b-info' : 'b-ok'), payLabel));
+              payTd.appendChild(el('span', 'badge ' + (isPaid ? 'b-ok' : 'b-warn'), payLabel));
               tr.appendChild(payTd);
+
               tr.appendChild(el('td', 'mono', fmt(r.total)));
               var actTd = el('td');
+              var acts = el('div', 'row-acts');
+              if (r.status === 'active' && !isPaid) {
+                var payBtn = el('button', 'act ok', '✓ Tahsil Et');
+                payBtn.type = 'button';
+                payBtn.addEventListener('click', function () {
+                  payBtn.disabled = true;
+                  req('POST', '/api/admin/reservations/' + encodeURIComponent(r.code) + '/pay', {})
+                    .then(function () { showMsg(r.code + ' ödemesi tahsil edildi olarak işaretlendi.', true); load(); })
+                    .catch(function (e) { payBtn.disabled = false; handleErr(e); });
+                });
+                acts.appendChild(payBtn);
+              }
               if (r.status === 'active') {
                 var btn = el('button', 'act danger', 'İptal et');
                 btn.type = 'button';
@@ -395,16 +483,15 @@
                     .then(function () { showMsg(r.code + ' iptal edildi.', true); load(); })
                     .catch(function (e) { btn.disabled = false; handleErr(e); });
                 });
-                actTd.appendChild(btn);
-              } else {
-                actTd.appendChild(el('span', 'muted', '–'));
+                acts.appendChild(btn);
               }
+              if (!acts.children.length) acts.appendChild(el('span', 'muted', '–'));
+              actTd.appendChild(acts);
               tr.appendChild(actTd);
               return tr;
             })
           ));
         } else if (activeTab === 'vehicles') {
-          var sf = $('status-filter').value;
           var lf = $('loc-filter').value;
           var vlist = data.vehicles.filter(function (v) {
             if (lf && String(v.location_id) !== lf) return false;
@@ -415,7 +502,7 @@
             return !q || hay.indexOf(q) > -1;
           });
           out.appendChild(makeTable(
-            ['Plaka', 'Sınıf', 'Model', 'Teslim Noktası', 'Durum', 'İşlem'],
+            ['Plaka', 'Sınıf', 'Model', 'Teslim Noktası', 'Durum', 'İşlemler'],
             vlist.map(function (v) {
               var tr = el('tr');
               var pt = el('td'); pt.appendChild(plateBadge(v.plate)); tr.appendChild(pt);
@@ -427,9 +514,11 @@
               var st = el('td');
               if (v.status === 'maintenance') st.appendChild(el('span', 'badge b-warn', 'Bakımda'));
               else if (v.rented_today) st.appendChild(el('span', 'badge b-info', 'Bugün Kirada'));
-              else st.appendChild(el('span', 'badge b-ok', 'Aktif'));
+              else st.appendChild(el('span', 'badge b-ok', 'Müsait'));
               tr.appendChild(st);
+
               var actTd = el('td');
+              var acts = el('div', 'row-acts');
               var next = v.status === 'active' ? 'maintenance' : 'active';
               var btn = el('button', 'act', v.status === 'active' ? 'Bakıma al' : 'Aktifleştir');
               btn.type = 'button';
@@ -439,7 +528,20 @@
                   .then(function () { showMsg(v.plate + ' durumu güncellendi.', true); load(); })
                   .catch(function (e) { btn.disabled = false; handleErr(e); });
               });
-              actTd.appendChild(btn);
+              acts.appendChild(btn);
+
+              var delBtn = el('button', 'act danger', 'Sil');
+              delBtn.type = 'button';
+              delBtn.addEventListener('click', function () {
+                if (!window.confirm(v.plate + ' plakalı aracı filodan silmek istiyor musunuz?')) return;
+                delBtn.disabled = true;
+                req('POST', '/api/admin/vehicles/' + v.id + '/delete', {})
+                  .then(function () { showMsg(v.plate + ' filodan silindi.', true); load(); })
+                  .catch(function (e) { delBtn.disabled = false; handleErr(e); });
+              });
+              acts.appendChild(delBtn);
+
+              actTd.appendChild(acts);
               tr.appendChild(actTd);
               return tr;
             })
@@ -458,7 +560,7 @@
               var td = el('td');
               var wrap = el('div', 'price-edit');
               var inp = el('input'); inp.type = 'number'; inp.min = '100'; inp.max = '50000'; inp.step = '50'; inp.value = c.daily_price;
-              var btn = el('button', 'act', 'Kaydet'); btn.type = 'button';
+              var btn = el('button', 'act ok', 'Kaydet'); btn.type = 'button';
               var savePrice = function () {
                 btn.disabled = true;
                 req('POST', '/api/admin/categories/' + c.id + '/price', { daily_price: inp.value })
@@ -475,13 +577,17 @@
           ));
         } else if (activeTab === 'customers') {
           var ulist = (data.customers || []).filter(function (u) {
-            return !q || (u.full_name + ' ' + u.phone + ' ' + (u.email || '')).toLocaleLowerCase('tr').indexOf(q) > -1;
+            return !q || (u.full_name + ' ' + (u.booking_names || '') + ' ' + u.phone + ' ' + (u.email || '')).toLocaleLowerCase('tr').indexOf(q) > -1;
           });
           out.appendChild(makeTable(
-            ['Ad Soyad', 'Telefon', 'E-posta', 'Toplam / Aktif Rez.', 'Aktif Harcama', 'Kayıt Tarihi'],
+            ['Müşteri Ad Soyad', 'Telefon', 'E-posta', 'Toplam / Aktif Rez.', 'Aktif Harcama', 'Kayıt Tarihi'],
             ulist.map(function (u) {
               var tr = el('tr');
-              tr.appendChild(el('td', null, u.full_name));
+              var nameTd = el('td', null, u.full_name);
+              if (u.booking_names && u.booking_names !== u.full_name) {
+                nameTd.appendChild(el('span', 'muted', 'Kiracılar: ' + u.booking_names));
+              }
+              tr.appendChild(nameTd);
               tr.appendChild(el('td', 'mono', u.phone));
               tr.appendChild(el('td', 'muted', u.email || '–'));
               tr.appendChild(el('td', 'mono', u.total_bookings + ' / ' + (u.active_bookings || 0)));
@@ -496,7 +602,7 @@
             return !q || hay.indexOf(q) > -1;
           });
           out.appendChild(makeTable(
-            ['Tarih', 'Ad', 'Telefon', 'Mesaj', 'İşlem'],
+            ['Tarih', 'Gönderen / Kaynak', 'Telefon / Kanal', 'Mesaj İçeriği', 'İşlem'],
             mlist.map(function (m) {
               var tr = el('tr');
               tr.appendChild(el('td', 'muted', m.created_at));
@@ -506,7 +612,7 @@
               var td = el('td');
               var btn = el('button', 'act danger', 'Sil'); btn.type = 'button';
               btn.addEventListener('click', function () {
-                if (!window.confirm('Bu destek mesajını silmek istiyor musunuz?')) return;
+                if (!window.confirm('Bu mesaj kaydını silmek istiyor musunuz?')) return;
                 btn.disabled = true;
                 req('POST', '/api/admin/messages/' + m.id + '/delete', {})
                   .then(function () { showMsg('Mesaj silindi.', true); load(); })
@@ -526,7 +632,6 @@
           .catch(handleErr);
       }
 
-      /* Giriş / Çıkış */
       $('login-form').addEventListener('submit', function (e) {
         e.preventDefault();
         var btn = $('login-submit');
@@ -553,7 +658,6 @@
         });
       });
 
-      /* Görsel seçimi ve önizleme */
       $('add-image').addEventListener('change', function () {
         var f = this.files && this.files[0];
         var prev = $('add-preview');
@@ -573,11 +677,11 @@
         reader.readAsDataURL(f);
       });
 
-      /* Sekmeler ve form */
       Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (b) {
         b.addEventListener('click', function () {
           activeTab = b.dataset.tab;
           Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (x) { x.classList.toggle('active', x === b); });
+          syncStatusFilterOptions();
           renderContent();
         });
       });
@@ -624,7 +728,6 @@
         Array.from(document.querySelectorAll('.site-link')).forEach(function (a) { a.href = u; });
       }
 
-      /* Açılışta oturum kontrolü */
       fetch('/api/admin/me', { credentials: 'same-origin' })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
