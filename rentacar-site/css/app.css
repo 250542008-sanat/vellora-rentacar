@@ -940,44 +940,36 @@ body.no-scroll {
     margin: 2px 0 4px;
 }
 
-/* ===== 1) Öne Çıkanlar (Sürekli Değişen Otomatik Vitrin) ===== */
+/* ===== 1) Öne Çıkanlar (Editoryal Vitrin) ===== */
 .featured-sec {
-    padding: 84px 20px 90px;
-    background:
-        radial-gradient(ellipse 75% 320px at 50% 0%, rgba(45, 212, 191, 0.08), transparent 72%),
-        var(--bg);
+    padding: 88px 20px 92px;
+    background: var(--bg);
     border-top: 1px solid var(--line);
     text-align: center;
 }
 
-.featured-head-badge {
+.editorial-kicker {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: rgba(45, 212, 191, 0.1);
-    border: 1px solid rgba(45, 212, 191, 0.28);
-    color: var(--accent);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 1.4px;
+    gap: 14px;
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 3px;
     text-transform: uppercase;
     margin-bottom: 12px;
 }
 
-.featured-live-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
-    animation: liveDotPulse 1.8s ease-in-out infinite;
+.editorial-kicker::before,
+.editorial-kicker::after {
+    content: "";
+    width: 28px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24));
 }
 
-@keyframes liveDotPulse {
-    0%, 100% { opacity: 0.45; transform: scale(0.88); }
-    50%      { opacity: 1; transform: scale(1.18); }
+.editorial-kicker::after {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.24), transparent);
 }
 
 .featured-wrap {
@@ -991,10 +983,10 @@ body.no-scroll {
     grid-template-columns: 1.18fr 1fr;
     gap: 30px;
     padding: 26px;
-    border-radius: 26px;
-    background: linear-gradient(145deg, rgba(22, 24, 30, 0.96), rgba(12, 13, 17, 0.98));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+    border-radius: 24px;
+    background: linear-gradient(145deg, #15161b, #0e0f13);
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.52);
     text-align: left;
     align-items: center;
     position: relative;
@@ -1005,7 +997,7 @@ body.no-scroll {
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 55% 60% at 26% 50%, rgba(45, 212, 191, 0.09), transparent 72%);
+    background: radial-gradient(ellipse 55% 60% at 26% 50%, rgba(255, 255, 255, 0.03), transparent 72%);
     pointer-events: none;
 }
 
@@ -1039,17 +1031,16 @@ body.no-scroll {
     left: 14px;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
+    padding: 5px 12px;
     border-radius: 999px;
-    background: rgba(7, 9, 12, 0.78);
+    background: rgba(10, 11, 14, 0.72);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    border: 1px solid rgba(45, 212, 191, 0.38);
-    color: var(--accent);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.9px;
+    font-weight: 500;
+    letter-spacing: 1.2px;
     text-transform: uppercase;
 }
 
@@ -1147,12 +1138,12 @@ body.no-scroll {
 
 .featured-weekend-pill {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     padding: 6px 12px;
     border-radius: 999px;
-    background: rgba(45, 212, 191, 0.13);
-    border: 1px solid rgba(45, 212, 191, 0.32);
-    color: #5eead4;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
 }
 
 .featured-actions {
@@ -1305,11 +1296,11 @@ body.no-scroll {
 
 .pk-eyebrow {
     display: inline-block;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 2px;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 2.6px;
     text-transform: uppercase;
-    color: var(--accent);
+    color: #94a3b8;
     margin-bottom: 8px;
 }
 
