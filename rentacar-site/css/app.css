@@ -1633,6 +1633,27 @@ body.no-scroll {
     gap: 8px;
 }
 
+.campaign-btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 15px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #041311;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(45, 212, 191, 0.24);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.campaign-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+    box-shadow: 0 10px 24px rgba(45, 212, 191, 0.34);
+}
+
 /* ===== 2B) Hizmetlerimiz & Araç Aksesuar / Ekipman Paketleri ===== */
 .services-sec {
     padding: 92px 20px 98px;
@@ -2139,27 +2160,27 @@ html[data-theme="light"] .theme-btn .icon-moon {
     display: block;
 }
 
-/* ===== AÇIK TEMA (Uyumlu Platin / Füme-Gri Showroom Modu — Göz Yormayan Soft Tonlar) ===== */
+/* ===== AÇIK TEMA (Uyumlu İnci-Platin Showroom Modu — Araç Stüdyolarıyla %100 Bütünleşik) ===== */
 html[data-theme="light"] body {
     background-color: var(--bg);
     background-image:
-        radial-gradient(ellipse 80% 420px at 50% 0%, rgba(13, 148, 136, 0.08), transparent 70%),
-        radial-gradient(ellipse 65% 360px at 50% 55%, rgba(2, 132, 199, 0.06), transparent 72%);
+        radial-gradient(ellipse 80% 420px at 50% 0%, rgba(13, 148, 136, 0.07), transparent 70%),
+        radial-gradient(ellipse 65% 360px at 50% 55%, rgba(2, 132, 199, 0.05), transparent 72%);
 }
 
 html[data-theme="light"] nav {
-    background-color: rgba(203, 212, 225, 0.84);
-    border-bottom-color: rgba(15, 23, 42, 0.12);
+    background-color: rgba(230, 236, 244, 0.86);
+    border-bottom-color: rgba(15, 23, 42, 0.11);
 }
 
 html[data-theme="light"] nav.scrolled {
-    background-color: rgba(196, 206, 220, 0.94);
-    box-shadow: 0 4px 22px rgba(15, 23, 42, 0.10);
+    background-color: rgba(226, 233, 242, 0.96);
+    box-shadow: 0 4px 22px rgba(15, 23, 42, 0.08);
 }
 
 @media (max-width: 1080px) {
     html[data-theme="light"] nav.open {
-        background-color: rgba(203, 212, 225, 0.98);
+        background-color: rgba(230, 236, 244, 0.98);
     }
 }
 
@@ -2179,10 +2200,11 @@ html[data-theme="light"] .logo-bolt {
 
 html[data-theme="light"] .navlink {
     color: #1e293b;
+    font-weight: 500;
 }
 
 html[data-theme="light"] .navlink:hover {
-    color: #0f172a;
+    color: #0d9488;
 }
 
 html[data-theme="light"] .navicon,
@@ -2196,8 +2218,8 @@ html[data-theme="light"] .icon-btn:hover {
 }
 
 html[data-theme="light"] .nav-pill-btn {
-    background: rgba(15, 23, 42, 0.06);
-    border-color: rgba(15, 23, 42, 0.16);
+    background: rgba(255, 255, 255, 0.65);
+    border-color: rgba(15, 23, 42, 0.15);
     color: #0f172a;
 }
 
@@ -2208,9 +2230,9 @@ html[data-theme="light"] .nav-pill-btn:hover {
 }
 
 html[data-theme="light"] .lang-menu {
-    background: rgba(221, 228, 238, 0.98);
-    border-color: rgba(15, 23, 42, 0.14);
-    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+    background: rgba(242, 246, 251, 0.98);
+    border-color: rgba(15, 23, 42, 0.13);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
 }
 
 html[data-theme="light"] .lang-opt {
@@ -2229,11 +2251,11 @@ html[data-theme="light"] .lang-opt.active {
 }
 
 html[data-theme="light"] .editorial-kicker {
-    background: linear-gradient(135deg, #e6ecf3 0%, #cfd8e4 52%, #dde4ee 100%);
-    border-color: rgba(71, 85, 105, 0.32);
+    background: linear-gradient(135deg, #f8fafc 0%, #dce4ef 52%, #eef2f8 100%);
+    border-color: rgba(71, 85, 105, 0.28);
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.55),
-        0 6px 20px rgba(15, 23, 42, 0.09);
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        0 6px 20px rgba(15, 23, 42, 0.07);
 }
 
 html[data-theme="light"] .editorial-kicker span {
@@ -2246,11 +2268,11 @@ html[data-theme="light"] .editorial-kicker span {
 }
 
 html[data-theme="light"] .editorial-kicker::before {
-    background: linear-gradient(90deg, transparent, rgba(51, 65, 85, 0.5));
+    background: linear-gradient(90deg, transparent, rgba(51, 65, 85, 0.45));
 }
 
 html[data-theme="light"] .editorial-kicker::after {
-    background: linear-gradient(90deg, rgba(51, 65, 85, 0.5), transparent);
+    background: linear-gradient(90deg, rgba(51, 65, 85, 0.45), transparent);
 }
 
 html[data-theme="light"] .pk-eyebrow {
@@ -2266,26 +2288,83 @@ html[data-theme="light"] .booking-form,
 html[data-theme="light"] .support-form,
 html[data-theme="light"] .support-info,
 html[data-theme="light"] .faq-item {
-    background: linear-gradient(165deg, #e2e8f1 0%, #d7dfe9 100%);
-    border-color: rgba(15, 23, 42, 0.12);
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.09);
+    background: var(--card);
+    border-color: rgba(15, 23, 42, 0.10);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
 }
 
+html[data-theme="light"] .featured-card::before {
+    display: none;
+}
+
+/* Açık stüdyo araç görselleriyle birebir aynı zemin (#e6ecf4) — siyah kutu çatışması %0! */
 html[data-theme="light"] .car-pic,
 html[data-theme="light"] .featured-visual,
+html[data-theme="light"] .pk-media,
+html[data-theme="light"] .featured-pill img,
+html[data-theme="light"] .model-preview img,
+html[data-theme="light"] .res-img,
+html[data-theme="light"] .detail-img,
+html[data-theme="light"] .thumb img,
+html[data-theme="light"] .search-row img {
+    background: #e6ecf4;
+}
+
+html[data-theme="light"] .car-pic {
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme="light"] .car-pic::after {
+    background: linear-gradient(180deg, transparent 78%, rgba(226, 232, 240, 0.55) 100%);
+}
+
 html[data-theme="light"] .pk-media {
-    background: #0d1016;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.18);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme="light"] .pk-media::after {
+    background: linear-gradient(180deg, transparent 66%, rgba(242, 246, 251, 0.88) 100%);
+}
+
+html[data-theme="light"] .featured-tag-top,
+html[data-theme="light"] .featured-counter,
+html[data-theme="light"] .pk-pill-right {
+    background: rgba(255, 255, 255, 0.85);
+    border-color: rgba(15, 23, 42, 0.13);
+    color: #0f172a;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme="light"] .pk-model-line {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(13, 148, 136, 0.24);
+    color: #0f766e;
+    padding: 3px 10px;
+    border-radius: 999px;
+    bottom: 10px;
+    left: 13px;
+}
+
+html[data-theme="light"] .featured-pill {
+    background: var(--card);
+    border-color: rgba(15, 23, 42, 0.11);
+    color: #334155;
+}
+
+html[data-theme="light"] .featured-pill.active {
+    background: rgba(13, 148, 136, 0.11);
+    border-color: var(--accent);
+    color: #0f172a;
 }
 
 html[data-theme="light"] .srv-card.is-added {
-    background: linear-gradient(160deg, rgba(13, 148, 136, 0.13), #dde4ee);
+    background: linear-gradient(160deg, rgba(13, 148, 136, 0.11), var(--card));
     border-color: var(--accent);
 }
 
 html[data-theme="light"] .faq-item.open {
-    background: linear-gradient(180deg, rgba(13, 148, 136, 0.08), #dde4ee);
-    border-color: rgba(13, 148, 136, 0.42);
+    background: linear-gradient(180deg, rgba(13, 148, 136, 0.07), var(--card));
+    border-color: rgba(13, 148, 136, 0.38);
 }
 
 html[data-theme="light"] .featured-spec,
@@ -2293,8 +2372,8 @@ html[data-theme="light"] .featured-price-box,
 html[data-theme="light"] .featured-weekend-pill,
 html[data-theme="light"] .pk-perks span,
 html[data-theme="light"] .chip {
-    background: #cfd7e3;
-    border-color: rgba(15, 23, 42, 0.11);
+    background: #e3eaf3;
+    border-color: rgba(15, 23, 42, 0.10);
     color: #1e293b;
 }
 
@@ -2303,12 +2382,21 @@ html[data-theme="light"] .srv-meta {
 }
 
 html[data-theme="light"] .plate-soft {
-    background: #cfd7e3;
-    border-color: rgba(15, 23, 42, 0.15);
+    background: #e3eaf3;
+    border-color: rgba(15, 23, 42, 0.14);
     color: #1e293b;
 }
 
+html[data-theme="light"] .tab,
+html[data-theme="light"] .pk-tab {
+    background: var(--card);
+    border-color: rgba(15, 23, 42, 0.13);
+    color: #334155;
+}
+
 html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .btn-link,
+html[data-theme="light"] .btn-link:hover,
 html[data-theme="light"] .tab.active,
 html[data-theme="light"] .pk-tab.active,
 html[data-theme="light"] .pk-pill-left,
@@ -2316,37 +2404,47 @@ html[data-theme="light"] .srv-card.is-added .srv-add-btn,
 html[data-theme="light"] .srv-add-btn:hover,
 html[data-theme="light"] .slider-side-btn:hover,
 html[data-theme="light"] .campaign-btn {
-    color: #f8fafc;
+    color: #ffffff;
+}
+
+html[data-theme="light"] .campaign-btn {
+    box-shadow: 0 6px 18px rgba(13, 148, 136, 0.28);
+}
+
+html[data-theme="light"] .srv-add-btn {
+    background: rgba(13, 148, 136, 0.11);
+    border-color: rgba(13, 148, 136, 0.42);
+    color: #0f766e;
 }
 
 html[data-theme="light"] .tab.active .tab-count {
     background: rgba(255, 255, 255, 0.24);
-    color: #f8fafc;
+    color: #ffffff;
 }
 
 html[data-theme="light"] .tab-count {
-    background: rgba(15, 23, 42, 0.09);
+    background: rgba(15, 23, 42, 0.08);
 }
 
 html[data-theme="light"] .btn-ghost,
 html[data-theme="light"] .featured-nav-btn {
-    background: #e6ecf3;
-    border-color: rgba(15, 23, 42, 0.15);
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.16);
     color: #0f172a;
 }
 
 html[data-theme="light"] .btn-ghost:hover,
 html[data-theme="light"] .featured-nav-btn:hover {
-    background: rgba(13, 148, 136, 0.12);
+    background: rgba(13, 148, 136, 0.10);
     border-color: var(--accent);
     color: var(--accent);
 }
 
 html[data-theme="light"] .slider-side-btn {
-    background: #e2e8f1;
+    background: #ffffff;
     color: #0f172a;
-    border-color: rgba(13, 148, 136, 0.4);
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    border-color: rgba(13, 148, 136, 0.42);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
 }
 
 html[data-theme="light"] .slider-dot {
@@ -2361,7 +2459,7 @@ html[data-theme="light"] .field input,
 html[data-theme="light"] .field select,
 html[data-theme="light"] .field textarea,
 html[data-theme="light"] .search-input {
-    background: #e8eef5;
+    background: #ffffff;
     color: #0f172a;
     border-color: rgba(15, 23, 42, 0.16);
     color-scheme: light;
@@ -2371,14 +2469,28 @@ html[data-theme="light"] .summary,
 html[data-theme="light"] .model-preview,
 html[data-theme="light"] .res-card,
 html[data-theme="light"] .thumb,
-html[data-theme="light"] .search-row {
-    background: #e5ebf3;
-    border-color: rgba(15, 23, 42, 0.13);
+html[data-theme="light"] .search-row,
+html[data-theme="light"] .check,
+html[data-theme="light"] .faq-icon {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #0f172a;
+}
+
+html[data-theme="light"] .faq-icon {
+    color: var(--accent);
+}
+
+html[data-theme="light"] .check:hover,
+html[data-theme="light"] .thumb:hover,
+html[data-theme="light"] .thumb.active {
+    background: rgba(13, 148, 136, 0.12);
+    border-color: var(--accent);
     color: #0f172a;
 }
 
 html[data-theme="light"] .search-row:hover {
-    background: #d8e5e7;
+    background: #eef6f6;
     border-color: var(--accent);
 }
 
@@ -2387,17 +2499,22 @@ html[data-theme="light"] #sum-discount {
 }
 
 html[data-theme="light"] .modal-backdrop {
-    background: rgba(15, 23, 42, 0.62);
+    background: rgba(15, 23, 42, 0.56);
 }
 
 html[data-theme="light"] .modal-card {
-    background: #dde4ee;
-    border-color: rgba(15, 23, 42, 0.14);
-    box-shadow: 0 30px 80px rgba(15, 23, 42, 0.28);
+    background: var(--card);
+    border-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 30px 80px rgba(15, 23, 42, 0.25);
 }
 
 html[data-theme="light"] .modal-x {
-    background: #cfd7e3;
+    background: #e3eaf3;
+    color: #0f172a;
+}
+
+html[data-theme="light"] .modal-x:hover {
+    background: #cbd5e1;
     color: #0f172a;
 }
 
@@ -2411,8 +2528,8 @@ html[data-theme="light"] .faq-cta p {
 
 html[data-theme="light"] .offline-banner {
     color: #991b1b;
-    background: #fecaca;
-    border-bottom-color: #f87171;
+    background: #fee2e2;
+    border-bottom-color: #fca5a5;
 }
 
 html[data-theme="light"] .offline-banner code {
@@ -2616,12 +2733,12 @@ html[data-theme="light"] .offline-banner code {
 }
 
 html[data-theme="light"] .payment-box {
-    background: #d5dde8;
-    border-color: rgba(15, 23, 42, 0.13);
+    background: #e8eef6;
+    border-color: rgba(15, 23, 42, 0.12);
 }
 
 html[data-theme="light"] .pay-method-btn {
-    background: #e6ecf3;
+    background: #ffffff;
     border-color: rgba(15, 23, 42, 0.14);
 }
 

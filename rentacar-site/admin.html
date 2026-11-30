@@ -46,10 +46,12 @@
     .adm-btn.danger:hover { background: rgba(255, 107, 107, .14); border-color: var(--danger); }
     .adm-btn:disabled { opacity: .5; cursor: not-allowed; }
 
-    .adm-msg { padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 500; }
+    .adm-msg { position: sticky; top: 12px; z-index: 40; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 500; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 28px rgba(0, 0, 0, .2); }
     .adm-msg[hidden] { display: none; }
-    .adm-msg.err { background: rgba(239, 68, 68, .14); border: 1px solid rgba(239, 68, 68, .42); color: var(--danger); }
-    .adm-msg.ok { background: rgba(20, 184, 166, .14); border: 1px solid rgba(20, 184, 166, .42); color: var(--accent); }
+    .adm-msg.err { background: rgba(239, 68, 68, .18); border: 1px solid rgba(239, 68, 68, .48); color: var(--danger); }
+    .adm-msg.ok { background: rgba(20, 184, 166, .18); border: 1px solid rgba(20, 184, 166, .48); color: var(--accent); }
+    html[data-theme="light"] .adm-msg.err { background: rgba(254, 226, 226, .95); color: #991b1b; }
+    html[data-theme="light"] .adm-msg.ok { background: rgba(204, 251, 241, .95); color: #0f766e; }
 
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
     .stat { padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
@@ -82,7 +84,11 @@
     .img-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 4px; }
     .img-upload-row label { flex: 1; min-width: 220px; }
     .img-preview { width: 144px; height: 90px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line); background: #0a0c10; }
+    html[data-theme="light"] .img-preview { background: #e6ecf4; }
     .img-preview[hidden] { display: none; }
+    .veh-cell { display: flex; align-items: center; gap: 11px; }
+    .veh-thumb { width: 58px; height: 38px; border-radius: 8px; object-fit: cover; object-position: center 64%; background: #07080a; border: 1px solid var(--line); flex-shrink: 0; }
+    html[data-theme="light"] .veh-thumb { background: #e6ecf4; }
 
     .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
     .table-wrap { overflow-x: auto; }
@@ -231,10 +237,35 @@
       var $ = function (id) { return document.getElementById(id); };
       var fmt = function (n) { return Number(n || 0).toLocaleString('tr-TR') + ' ₺'; };
 
+      function carImgSrc(src) {
+        if (!src) return '';
+        var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        if (!isLight || src.indexOf('custom-') > -1 || src.indexOf('data:') === 0 || src.indexOf('images/light/') === 0) return src;
+        if (src.indexOf('images/') === 0) return 'images/light/' + src.slice(7).replace(/\.(png|webp|jpeg)$/i, '.jpg');
+        return src;
+      }
+
+      function makeThumb(rawSrc, alt) {
+        var img = el('img', 'veh-thumb');
+        img.src = carImgSrc(rawSrc);
+        img.alt = alt || '';
+        img.setAttribute('data-car-src', rawSrc || '');
+        img.loading = 'lazy';
+        img.addEventListener('error', function onErr() {
+          img.removeEventListener('error', onErr);
+          if (rawSrc && img.getAttribute('src') !== rawSrc) img.src = rawSrc;
+        });
+        return img;
+      }
+
       function toggleAdminTheme() {
         var cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', cur);
         try { localStorage.setItem('vellora_theme', cur); } catch (e) {}
+        Array.from(document.querySelectorAll('img[data-car-src]')).forEach(function (img) {
+          var raw = img.getAttribute('data-car-src');
+          if (raw) img.src = carImgSrc(raw);
+        });
       }
       $('login-theme-btn').addEventListener('click', toggleAdminTheme);
       $('adm-theme-btn').addEventListener('click', toggleAdminTheme);
@@ -442,8 +473,14 @@
               cu.appendChild(el('span', 'muted', r.phone || ''));
               if (r.delivery_address) cu.appendChild(el('span', 'muted', '📍 ' + r.delivery_address));
               tr.appendChild(cu);
-              var car = el('td', null, r.model + ' (' + r.color + ')');
-              car.appendChild(el('span', 'muted', r.category));
+              var car = el('td');
+              var carWrap = el('div', 'veh-cell');
+              if (r.image) carWrap.appendChild(makeThumb(r.image, r.model));
+              var carInfo = el('div');
+              carInfo.appendChild(el('div', null, r.model + ' (' + r.color + ')'));
+              carInfo.appendChild(el('span', 'muted', r.category));
+              carWrap.appendChild(carInfo);
+              car.appendChild(carWrap);
               tr.appendChild(car);
               var pt = el('td'); pt.appendChild(plateBadge(r.plate)); tr.appendChild(pt);
               tr.appendChild(el('td', null, r.location));
@@ -507,8 +544,14 @@
               var tr = el('tr');
               var pt = el('td'); pt.appendChild(plateBadge(v.plate)); tr.appendChild(pt);
               tr.appendChild(el('td', null, v.category));
-              var mo = el('td', null, v.model);
-              mo.appendChild(el('span', 'muted', v.color + ' · ' + v.year));
+              var mo = el('td');
+              var moWrap = el('div', 'veh-cell');
+              if (v.image) moWrap.appendChild(makeThumb(v.image, v.model));
+              var moInfo = el('div');
+              moInfo.appendChild(el('div', null, v.model));
+              moInfo.appendChild(el('span', 'muted', v.color + ' · ' + v.year));
+              moWrap.appendChild(moInfo);
+              mo.appendChild(moWrap);
               tr.appendChild(mo);
               tr.appendChild(el('td', null, v.location));
               var st = el('td');
@@ -554,7 +597,12 @@
             ['Araç Sınıfı', 'Özellikler', 'Aktif Filo', 'Günlük Fiyat (₺)'],
             clist.map(function (c) {
               var tr = el('tr');
-              tr.appendChild(el('td', null, c.name));
+              var catTd = el('td');
+              var catWrap = el('div', 'veh-cell');
+              if (c.image) catWrap.appendChild(makeThumb(c.image, c.name));
+              catWrap.appendChild(el('strong', null, c.name));
+              catTd.appendChild(catWrap);
+              tr.appendChild(catTd);
               tr.appendChild(el('td', 'muted', c.seats + ' kişi · ' + c.bags + ' bavul · ' + c.transmission + ' · ' + c.fuel));
               tr.appendChild(el('td', 'mono', c.fleet + ' araç'));
               var td = el('td');

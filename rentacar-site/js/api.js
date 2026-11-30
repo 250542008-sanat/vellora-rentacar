@@ -40,6 +40,17 @@ window.Vellora = (function () {
     catByName: function (name) {
       return V.categories.filter(function (c) { return c.name.toLocaleLowerCase('tr') === String(name).toLocaleLowerCase('tr'); })[0] || null;
     },
+    carImg: function (src) {
+      if (!src) return src;
+      var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      if (!isLight || src.indexOf('custom-') > -1 || src.indexOf('data:') === 0 || src.indexOf('images/light/') === 0) {
+        return src;
+      }
+      if (src.indexOf('images/') === 0) {
+        return 'images/light/' + src.slice(7).replace(/\.(png|webp|jpeg)$/i, '.jpg');
+      }
+      return src;
+    },
     fmtDate: function (iso) {
       var p = String(iso).split('-');
       var lg = (window.VelloraI18n && window.VelloraI18n.lang) ? window.VelloraI18n.lang() : 'tr';

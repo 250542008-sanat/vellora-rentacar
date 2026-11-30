@@ -365,11 +365,12 @@ function adminOverview() {
   const today = todayStr();
   const reservations = db.prepare(RES_SELECT + ' ORDER BY r.id DESC LIMIT 200').all().map((r) => view(r, true));
   const vehicles = db.prepare(`
-    SELECT v.id, v.plate, m.name AS model, v.year, m.color, v.status, c.name AS category, l.name AS location, l.id AS location_id,
+    SELECT v.id, v.plate, m.name AS model, m.image AS model_image, c.image AS cat_image, v.year, m.color, v.status, c.name AS category, l.name AS location, l.id AS location_id,
       EXISTS (SELECT 1 FROM reservations r WHERE r.vehicle_id = v.id AND r.status = 'active'
               AND r.pickup_date <= ? AND r.dropoff_date > ?) AS rented_today
     FROM vehicles v JOIN models m ON m.id = v.model_id JOIN categories c ON c.id = m.category_id JOIN locations l ON l.id = v.location_id
-    ORDER BY l.id, c.daily_price, m.id`).all(today, today);
+    ORDER BY l.id, c.daily_price, m.id`).all(today, today)
+    .map((v) => Object.assign(v, { image: imgPath(v.model_image, imgPath(v.cat_image, 'images/hero-sedan.png')) }));
   const customers = db.prepare(`
     SELECT c.id, c.full_name, c.phone, c.email, c.created_at,
       COALESCE(GROUP_CONCAT(DISTINCT NULLIF(TRIM(r.customer_name), '')), c.full_name) AS booking_names,
@@ -441,13 +442,16 @@ function markReservationPaid(code) {
 
 function deleteVehicle(id) {
   const vid = Number(id);
-  const veh = db.prepare('SELECT id, plate FROM vehicles WHERE id = ?').get(vid);
+  const veh = db.prepare('SELECT id, plate, model_id FROM vehicles WHERE id = ?').get(vid);
   if (!veh) throw new ApiError(404, 'Araç bulunamadı.');
   const activeRes = db.prepare("SELECT 1 FROM reservations WHERE vehicle_id = ? AND status = 'active'").get(vid);
   if (activeRes) throw new ApiError(409, 'Bu araca ait aktif rezervasyon bulunduğu için silinemez. Önce bakıma alabilirsiniz.');
   const anyRes = db.prepare('SELECT 1 FROM reservations WHERE vehicle_id = ?').get(vid);
   if (anyRes) throw new ApiError(409, 'Geçmiş rezervasyon kaydı bulunan araç silinemez; durumunu "Bakımda" yapabilirsiniz.');
   db.prepare('DELETE FROM vehicles WHERE id = ?').run(vid);
+  if (veh.model_id > 15) {
+    db.prepare('DELETE FROM models WHERE id = ? AND NOT EXISTS (SELECT 1 FROM vehicles WHERE model_id = models.id)').run(veh.model_id);
+  }
   return { ok: true, plate: veh.plate };
 }
 

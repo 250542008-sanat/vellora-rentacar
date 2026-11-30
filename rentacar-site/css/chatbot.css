@@ -255,13 +255,13 @@ html[data-theme="light"] .vella-msg.user {
 }
 
 html[data-theme="light"] .vella-panel {
-    background: rgba(221, 228, 238, 0.96);
-    border-color: rgba(15, 23, 42, 0.14);
-    box-shadow: 0 26px 70px rgba(15, 23, 42, 0.24);
+    background: rgba(242, 246, 251, 0.97);
+    border-color: rgba(15, 23, 42, 0.13);
+    box-shadow: 0 26px 70px rgba(15, 23, 42, 0.20);
 }
 
 html[data-theme="light"] .vella-head {
-    background: linear-gradient(90deg, rgba(13, 148, 136, 0.13), rgba(2, 132, 199, 0.08));
+    background: linear-gradient(90deg, rgba(13, 148, 136, 0.12), rgba(2, 132, 199, 0.07));
 }
 
 html[data-theme="light"] .vella-close:hover {
@@ -269,25 +269,31 @@ html[data-theme="light"] .vella-close:hover {
 }
 
 html[data-theme="light"] .vella-msg.bot {
-    background: #e6ecf3;
+    background: #ffffff;
     border-color: rgba(15, 23, 42, 0.10);
     color: #0f172a;
 }
 
+html[data-theme="light"] .vella-action {
+    color: #0f766e;
+    background: rgba(13, 148, 136, 0.12);
+    border-color: rgba(13, 148, 136, 0.42);
+}
+
 html[data-theme="light"] .vella-chips button {
     color: #1e293b;
-    background: #e6ecf3;
+    background: #ffffff;
     border-color: rgba(15, 23, 42, 0.14);
 }
 
 html[data-theme="light"] .vella-chips button:hover {
     color: var(--accent);
     border-color: var(--accent);
-    background: rgba(13, 148, 136, 0.10);
+    background: rgba(13, 148, 136, 0.08);
 }
 
 html[data-theme="light"] .vella-form input {
-    background: #e6ecf3;
+    background: #ffffff;
     color: #0f172a;
     border-color: rgba(15, 23, 42, 0.15);
 }
