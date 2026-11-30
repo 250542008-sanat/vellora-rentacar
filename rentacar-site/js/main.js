@@ -21,95 +21,27 @@
   const nav = $('#navbar');
   window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 10), { passive: true });
 
-  /* ---------- Hero: pürüzsüz dikişsiz bulut/sis/dalga dokusu + fare paralaksı ---------- */
+  /* ---------- Hero: hafif GPU fare derinlik paralaksı (ana iş parçacığını yormaz) ---------- */
   const heroSec = $('#filo');
-  const heroParallax = $('.hero-parallax');
-  if (heroSec) {
-    // 1 kez açılışta dikişsiz, kare/köşe izi bırakmayan organik bulut-sis-dalga PNG dokusu üretir (60/120 FPS GPU)
-    const makeSeamlessLayer = (w, h, gxBase, gyBase, rgb, alphaScale, bias, seed) => {
-      const cv = document.createElement('canvas');
-      cv.width = w; cv.height = h;
-      const ctx = cv.getContext('2d');
-      const img = ctx.createImageData(w, h);
-      const d = img.data;
-      const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-      const hash = (x, y, s) => {
-        let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
-        n = Math.imul(n ^ (n >>> 13), 1274126177);
-        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-      };
-      const octs = [
-        { gx: gxBase, gy: gyBase, amp: 0.56, s: seed },
-        { gx: gxBase * 2, gy: gyBase * 2, amp: 0.29, s: seed + 17 },
-        { gx: gxBase * 4, gy: gyBase * 4, amp: 0.15, s: seed + 43 }
-      ];
-      const xTab = octs.map((o) => {
-        const i0 = new Int16Array(w), i1 = new Int16Array(w), fx = new Float32Array(w);
-        for (let x = 0; x < w; x++) {
-          const p = (x / w) * o.gx;
-          const k = p | 0;
-          i0[x] = k % o.gx;
-          i1[x] = (k + 1) % o.gx;
-          fx[x] = fade(p - k);
-        }
-        return { i0, i1, fx, gx: o.gx, gy: o.gy, amp: o.amp, s: o.s };
-      });
-      for (let y = 0; y < h; y++) {
-        const envY = Math.pow(Math.sin((Math.PI * (y + 0.5)) / h), 1.45);
-        const yInfo = xTab.map((o) => {
-          const p = (y / h) * o.gy;
-          const k = p | 0;
-          return { j0: k, j1: k + 1, fy: fade(p - k) };
+  const heroBg = $('.hero-bg');
+  if (heroSec && heroBg && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let rafId = 0, tx = 0, ty = 0;
+    heroSec.addEventListener('pointermove', (e) => {
+      const r = heroSec.getBoundingClientRect();
+      tx = ((e.clientX - r.left) / r.width - 0.5) * -10;
+      ty = ((e.clientY - r.top) / r.height - 0.5) * -6;
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          heroBg.style.setProperty('--hx', tx.toFixed(1) + 'px');
+          heroBg.style.setProperty('--hy', ty.toFixed(1) + 'px');
+          rafId = 0;
         });
-        let idx = y * w * 4;
-        for (let x = 0; x < w; x++) {
-          let v = 0;
-          for (let k = 0; k < 3; k++) {
-            const o = xTab[k], yi = yInfo[k];
-            const n00 = hash(o.i0[x], yi.j0, o.s);
-            const n10 = hash(o.i1[x], yi.j0, o.s);
-            const n01 = hash(o.i0[x], yi.j1, o.s);
-            const n11 = hash(o.i1[x], yi.j1, o.s);
-            const nx0 = n00 + (n10 - n00) * o.fx[x];
-            const nx1 = n01 + (n11 - n01) * o.fx[x];
-            v += (nx0 + (nx1 - nx0) * yi.fy) * o.amp;
-          }
-          const a = Math.max(0, Math.min(1, (v - bias) * alphaScale)) * envY;
-          d[idx] = rgb[0];
-          d[idx + 1] = rgb[1];
-          d[idx + 2] = rgb[2];
-          d[idx + 3] = (a * 255) | 0;
-          idx += 4;
-        }
       }
-      ctx.putImageData(img, 0, 0);
-      return 'url("' + cv.toDataURL('image/png') + '")';
-    };
-
-    heroSec.style.setProperty('--cloud-tex-1', makeSeamlessLayer(384, 160, 4, 3, [196, 224, 246], 1.15, 0.36, 11));
-    heroSec.style.setProperty('--cloud-tex-2', makeSeamlessLayer(384, 160, 6, 4, [216, 236, 250], 1.20, 0.39, 29));
-    heroSec.style.setProperty('--fog-tex', makeSeamlessLayer(384, 144, 5, 3, [208, 226, 240], 1.18, 0.37, 53));
-    heroSec.style.setProperty('--wave-tex', makeSeamlessLayer(320, 112, 6, 24, [196, 234, 252], 1.45, 0.46, 79));
-
-    if (heroParallax && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      let rafId = 0, tx = 0, ty = 0;
-      heroSec.addEventListener('pointermove', (e) => {
-        const r = heroSec.getBoundingClientRect();
-        tx = ((e.clientX - r.left) / r.width - 0.5) * -12;
-        ty = ((e.clientY - r.top) / r.height - 0.5) * -7;
-        if (!rafId) {
-          rafId = requestAnimationFrame(() => {
-            heroParallax.style.setProperty('--hx', tx.toFixed(1) + 'px');
-            heroParallax.style.setProperty('--hy', ty.toFixed(1) + 'px');
-            rafId = 0;
-          });
-        }
-      }, { passive: true });
-      heroSec.addEventListener('pointerleave', () => {
-        heroParallax.style.setProperty('--hx', '0px');
-        heroParallax.style.setProperty('--hy', '0px');
-      }, { passive: true });
-    }
+    }, { passive: true });
+    heroSec.addEventListener('pointerleave', () => {
+      heroBg.style.setProperty('--hx', '0px');
+      heroBg.style.setProperty('--hy', '0px');
+    }, { passive: true });
   }
   const toggle = $('#menu-toggle');
   toggle.addEventListener('click', () => {
@@ -424,14 +356,12 @@
     }
   });
 
-  /* ---------- Rezervasyon kartları ---------- */
+  /* ---------- Rezervasyon kartları & soft seri tipografisi ---------- */
+  let syncServicesHook = null;
   function plateBadge(text) {
-    const h = el('span', 'plate-holder');
-    const inner = el('span', 'plate-inner');
-    inner.appendChild(el('span', 'plate-tr', 'TR'));
-    inner.appendChild(el('span', 'plate-num', text || '23 VELLORA'));
-    h.appendChild(inner);
-    h.appendChild(el('span', 'plate-rim', 'VELLORA · YOLUN TADINI ÇIKARIN'));
+    const h = el('span', 'plate-soft');
+    h.appendChild(el('i', 'plate-dot'));
+    h.appendChild(el('span', 'plate-code', text || '23 VLR'));
     return h;
   }
 
@@ -536,6 +466,9 @@
       dropoff.min = iso(today);
       $('#address-field').hidden = true;
       $$('.field').forEach((f) => f.classList.remove('invalid'));
+      pickedCustomAcc.clear();
+      renderModelOptions('');
+      if (syncServicesHook) syncServicesHook();
       showQuote(null, '');
       refreshAvailability();
       renderMine();
@@ -1087,7 +1020,11 @@
         if (Math.abs(dx) > 42) step(dx < 0 ? 1 : -1);
       }, { passive: true });
     }
-    window.addEventListener('resize', debounce(() => apply(true), 120), { passive: true });
+    if (viewport && 'ResizeObserver' in window) {
+      new ResizeObserver(() => apply(true)).observe(viewport);
+    } else {
+      window.addEventListener('resize', debounce(() => apply(true), 120), { passive: true });
+    }
 
     return { refresh: apply };
   }
@@ -1368,6 +1305,7 @@
     const goBtn = $('#srv-go-book');
     if (goBtn) goBtn.onclick = () => document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' });
 
+    syncServicesHook = () => { syncSummary(); drawCards(true); };
     drawTabs();
     drawCards(false);
     syncSummary();
