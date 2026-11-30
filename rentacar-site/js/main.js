@@ -3,6 +3,15 @@
   'use strict';
 
   const V = window.Vellora;
+  const I = window.VelloraI18n;
+  const t = (k, v) => (I ? I.t(k, v) : k);
+  const cName = (c) => (I ? I.catName(c) : (c ? c.name : ''));
+  const cDesc = (c) => (I ? I.catDesc(c) : (c ? c.description : ''));
+  const mColor = (col) => (I ? I.color(col) : col);
+  const cTrans = (tr) => (I ? I.trans(tr) : tr);
+  const cFuel = (fl) => (I ? I.fuel(fl) : fl);
+  const exName = (e) => (I ? I.extraName(e) : e.name);
+  const lName = (nm) => (I ? I.locName(nm) : nm);
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -114,42 +123,59 @@
   dropoff.min = iso(today);
 
   function carLabel(c, avail) {
-    return c.name + ' · ' + V.fmt(c.daily_price) + '/gün' + (avail === 0 ? ' · müsait değil' : '');
+    return cName(c) + ' · ' + V.fmt(c.daily_price) + t('perDayShort') + (avail === 0 ? t('notAvail') : '');
   }
 
-  function fillStatic() {
-    V.locations.forEach((l) => locSel.appendChild(el('option', null, l.name, { value: l.id })));
-    V.categories.forEach((c) => carSel.appendChild(el('option', null, carLabel(c), { value: c.slug })));
+  function renderLocationOptions() {
+    const cur = locSel.value;
+    locSel.innerHTML = '';
+    locSel.appendChild(el('option', null, t('optChoose'), { value: '' }));
+    V.locations.forEach((l) => locSel.appendChild(el('option', null, lName(l.name), { value: l.id })));
+    locSel.value = cur;
+  }
 
+  function renderExtraCheckboxes() {
+    const prevChecked = new Set(selectedExtras());
     const box = $('#extras');
+    box.innerHTML = '';
     V.extras.forEach((e) => {
       const lab = el('label', 'check');
       const inp = el('input', null, null, { type: 'checkbox', id: 'extra-' + e.key, 'data-key': e.key });
+      inp.checked = prevChecked.has(e.key);
       lab.appendChild(inp);
-      lab.appendChild(document.createTextNode(' ' + e.name + ' '));
-      lab.appendChild(el('em', null, '+' + V.fmt(e.price) + (e.per === 'day' ? '/gün' : ' tek sefer')));
+      lab.appendChild(document.createTextNode(' ' + exName(e) + ' '));
+      lab.appendChild(el('em', null, '+' + V.fmt(e.price) + (e.per === 'day' ? t('perDayShort') : t('onceFee'))));
       inp.addEventListener('change', () => {
         if (e.key === 'delivery') $('#address-field').hidden = !inp.checked;
+        if (syncServicesHook) syncServicesHook();
         refreshQuote();
       });
       box.appendChild(lab);
     });
+  }
 
-    // Fiyat metinleri
+  function fillPrices() {
     $$('[data-price]').forEach((n) => { const c = V.cat(n.dataset.price); if (c) n.textContent = V.fmt(c.daily_price); });
     $$('[data-extra-price]').forEach((n) => {
       const e = V.extras.filter((x) => x.key === n.dataset.extraPrice)[0];
       if (e) n.textContent = V.fmt(e.price);
     });
+  }
+
+  function fillStatic() {
+    renderLocationOptions();
+    V.categories.forEach((c) => carSel.appendChild(el('option', null, carLabel(c), { value: c.slug })));
+    renderExtraCheckboxes();
+    fillPrices();
 
     // İstatistikler ve sayaç animasyonu
     $$('[data-stat]').forEach((n) => { n.dataset.count = V.stats[n.dataset.stat] || 0; });
     const counters = $$('.feature-num');
     const run = (n) => {
       const end = +n.dataset.count; let start = null;
-      const step = (t) => {
-        if (start === null) start = t;
-        const p = Math.min((t - start) / 1200, 1);
+      const step = (ts) => {
+        if (start === null) start = ts;
+        const p = Math.min((ts - start) / 1200, 1);
         n.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
         if (p < 1) requestAnimationFrame(step);
       };
@@ -191,17 +217,17 @@
     const cur = keep !== undefined ? String(keep) : modelSel.value;
     modelSel.innerHTML = '';
     if (!slug) {
-      modelSel.appendChild(el('option', null, 'Önce araç sınıfı seçin', { value: '' }));
+      modelSel.appendChild(el('option', null, t('optPickClassFirst'), { value: '' }));
       modelSel.disabled = true;
       showPreview();
       return;
     }
     modelSel.disabled = false;
-    modelSel.appendChild(el('option', null, 'Fark etmez (sınıftan herhangi bir model)', { value: '' }));
+    modelSel.appendChild(el('option', null, t('optAnyModel'), { value: '' }));
     const list = V.modelsOf(slug);
     list.forEach((m) => {
       const a = avail ? avail.models[m.id] : undefined;
-      const o = el('option', null, m.name + ' · ' + m.color + (soldOut(a) ? ' · müsait değil' : ''), { value: m.id });
+      const o = el('option', null, m.name + ' · ' + mColor(m.color) + (soldOut(a) ? t('notAvail') : ''), { value: m.id });
       o.disabled = soldOut(a);
       modelSel.appendChild(o);
     });
@@ -216,29 +242,29 @@
     const c = V.cat(carSel.value);
     if (!c) { box.hidden = true; return; }
     const m = V.model(modelSel.value);
-    box.appendChild(el('img', null, null, { src: (m || c).image, alt: m ? m.name : c.name }));
-    const t = el('div', 'mp-info');
-    t.appendChild(el('strong', null, m ? m.name : c.name + ' sınıfı'));
-    t.appendChild(el('span', null, m ? c.name + ' · ' + m.color + ' · ' + V.fmt(c.daily_price) + '/gün' : 'Model seçmezseniz sınıftaki müsait bir araç atanır. ' + V.fmt(c.daily_price) + '/gün'));
-    t.appendChild(el('span', null, c.seats + ' kişi · ' + c.bags + ' bavul · ' + c.transmission + ' · ' + c.fuel));
-    box.appendChild(t);
+    box.appendChild(el('img', null, null, { src: (m || c).image, alt: m ? m.name : cName(c) }));
+    const tx = el('div', 'mp-info');
+    tx.appendChild(el('strong', null, m ? m.name : t('classSuffix', { name: cName(c) })));
+    tx.appendChild(el('span', null, m ? cName(c) + ' · ' + mColor(m.color) + ' · ' + V.fmt(c.daily_price) + t('perDayShort') : t('previewAnyNote', { p: V.fmt(c.daily_price) })));
+    tx.appendChild(el('span', null, t('seatsUnit', { n: c.seats }) + ' · ' + t('bagsUnit', { n: c.bags }) + ' · ' + cTrans(c.transmission) + ' · ' + cFuel(c.fuel)));
+    box.appendChild(tx);
     box.hidden = false;
   }
 
   function updateHint() {
     const hint = $('#avail-hint');
-    if (!avail) { hint.className = 'hint hint-wide'; hint.textContent = 'Müsaitliği görmek için nokta ve tarihleri seçin.'; return; }
+    if (!avail) { hint.className = 'hint hint-wide'; hint.textContent = t('hintDefault'); return; }
     const mid = modelSel.value;
     if (mid) {
       hint.className = 'hint hint-wide ok';
-      hint.textContent = 'Seçtiğiniz tarihlerde bu noktada bu modelden ' + avail.models[mid] + ' araç müsait.';
+      hint.textContent = t('hintModelAvail', { n: avail.models[mid] });
     } else if (carSel.value) {
       hint.className = 'hint hint-wide ok';
-      hint.textContent = 'Seçtiğiniz tarihlerde bu noktada bu sınıfta ' + avail.cats[carSel.value] + ' araç müsait.';
+      hint.textContent = t('hintClassAvail', { n: avail.cats[carSel.value] });
     } else {
       const n = Object.keys(avail.cats).filter((k) => avail.cats[k] > 0).length;
       hint.className = 'hint hint-wide';
-      hint.textContent = n ? 'Bu tarihlerde ' + n + ' araç sınıfı müsait. Müsait olmayanlar listede pasif görünür.' : 'Bu tarihlerde bu noktada müsait araç yok. Başka bir tarih veya nokta deneyin.';
+      hint.textContent = n ? t('hintManyAvail', { n: n }) : t('hintNoneAvail');
     }
   }
 
@@ -273,7 +299,7 @@
   /* Fiyat teklifi */
   let quoteSeq = 0;
   function showQuote(q, note, noteErr) {
-    $('#sum-days').textContent = q ? q.days + ' gün' : '–';
+    $('#sum-days').textContent = q ? t('daysUnit', { n: q.days }) : '–';
     $('#sum-daily').textContent = q ? V.fmt(q.daily_total) : '–';
     $('#sum-total').textContent = q ? V.fmt(q.total) : '–';
     $('#sum-discount-box').hidden = !(q && q.discount > 0);
@@ -289,10 +315,10 @@
       .then((q) => {
         if (seq !== quoteSeq) return;
         const notes = [];
-        if (q.first_free) notes.push('İlk rezervasyonunuza özel: ek sürücü ücretsiz.');
-        else if (selectedExtras().indexOf('driver') > -1 && !phoneLooksValid()) notes.push('Telefon numaranızı girince ilk rezervasyon avantajı uygulanır.');
-        if (q.weekend) notes.push('Hafta sonu alış indirimi uygulandı.');
-        if (q.lines.some((l) => l.key === 'delivery')) notes.push('Adrese teslimat tek sefer ücreti toplama dahildir.');
+        if (q.first_free) notes.push(t('noteFirstFree'));
+        else if (selectedExtras().indexOf('driver') > -1 && !phoneLooksValid()) notes.push(t('noteEnterPhone'));
+        if (q.weekend) notes.push(t('noteWeekendApplied'));
+        if (q.lines.some((l) => l.key === 'delivery')) notes.push(t('noteDeliveryIncluded'));
         showQuote(q, notes.join(' '));
       })
       .catch((e) => { if (seq === quoteSeq) showQuote(null, e.message, true); });
@@ -328,14 +354,14 @@
 
   /* ---------- Doğrulama ---------- */
   const rules = {
-    fullname: (v) => (v.trim().split(/\s+/).length >= 2 && v.trim().length >= 5 ? '' : 'Lütfen ad ve soyadınızı girin.'),
-    phone: (v) => (/^(\+?90|0)?5\d{9}$/.test(v.replace(/[\s()-]/g, '')) ? '' : 'Geçerli bir cep telefonu girin (05xx xxx xx xx).'),
-    email: (v) => (!v.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? '' : 'E-posta adresi geçersiz.'),
-    location: (v) => (v ? '' : 'Teslim noktası seçin.'),
-    car: (v) => (v ? '' : 'Araç sınıfı seçin.'),
-    pickup: (v) => (v ? '' : 'Alış tarihi seçin.'),
-    dropoff: (v) => (!v ? 'Teslim tarihi seçin.' : (datesOk() ? '' : 'Teslim tarihi alış tarihinden sonra olmalı.')),
-    address: (v) => (selectedExtras().indexOf('delivery') > -1 && v.trim().length < 8 ? 'Teslimat için açık adresinizi yazın.' : '')
+    fullname: (v) => (v.trim().split(/\s+/).length >= 2 && v.trim().length >= 5 ? '' : t('errFullname')),
+    phone: (v) => (/^(\+?90|0)?5\d{9}$/.test(v.replace(/[\s()-]/g, '')) ? '' : t('errPhone')),
+    email: (v) => (!v.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? '' : t('errEmail')),
+    location: (v) => (v ? '' : t('errLocation')),
+    car: (v) => (v ? '' : t('errCar')),
+    pickup: (v) => (v ? '' : t('errPickup')),
+    dropoff: (v) => (!v ? t('errDropoff') : (datesOk() ? '' : t('errDropoffOrder'))),
+    address: (v) => (selectedExtras().indexOf('delivery') > -1 && v.trim().length < 8 ? t('errAddress') : '')
   };
   function setError(name, err) {
     const input = document.getElementById(name);
@@ -378,28 +404,30 @@
     const c = el('div', 'res-card' + (r.status === 'cancelled' ? ' is-cancelled' : ''));
     const head = el('div', 'res-head');
     head.appendChild(el('span', 'res-code', r.code));
-    head.appendChild(el('span', 'res-badge ' + r.status, r.status === 'active' ? 'Aktif' : 'İptal edildi'));
+    head.appendChild(el('span', 'res-badge ' + r.status, r.status === 'active' ? t('statusActive') : t('statusCancelled')));
     c.appendChild(head);
     if (r.image) c.appendChild(el('img', 'res-img', null, { src: r.image, alt: r.model }));
-    c.appendChild(row('Araç', r.category + ' · ' + r.model + ' (' + r.color + ', ' + r.year + ')'));
-    c.appendChild(row('Plaka', plateBadge(r.plate)));
-    c.appendChild(row('Teslim noktası', r.location));
-    c.appendChild(row('Tarih', V.fmtDate(r.pickup) + ' 10:00 → ' + V.fmtDate(r.dropoff) + ' (' + r.days + ' gün)'));
-    if (r.extras.length) c.appendChild(row('Ek hizmetler', r.extras.map((e) => e.name + (e.price === 0 ? ' (ücretsiz)' : '')).join(', ')));
-    if (r.delivery_address) c.appendChild(row('Teslimat adresi', r.delivery_address));
-    if (r.discount > 0) c.appendChild(row('İndirim', '−' + V.fmt(r.discount)));
-    c.appendChild(row('Toplam', V.fmt(r.total)));
+    const catObj = V.catByName ? V.catByName(r.category) : null;
+    c.appendChild(row(t('rowVehicle'), (catObj ? cName(catObj) : r.category) + ' · ' + r.model + ' (' + mColor(r.color) + ', ' + r.year + ')'));
+    c.appendChild(row(t('rowPlate'), plateBadge(r.plate)));
+    c.appendChild(row(t('rowLocation'), lName(r.location)));
+    c.appendChild(row(t('rowDate'), V.fmtDate(r.pickup) + ' 10:00 → ' + V.fmtDate(r.dropoff) + ' (' + t('daysUnit', { n: r.days }) + ')'));
+    if (r.extras.length) c.appendChild(row(t('rowExtras'), r.extras.map((e) => exName(e) + (e.price === 0 ? t('freeTag') : '')).join(', ')));
+    if (r.delivery_address) c.appendChild(row(t('rowAddress'), r.delivery_address));
+    if (r.discount > 0) c.appendChild(row(t('rowDiscount'), '−' + V.fmt(r.discount)));
+    c.appendChild(row(t('rowTotal'), V.fmt(r.total)));
     if (opts.cancel && r.status === 'active') {
-      const b = el('button', 'btn-cancel', 'Rezervasyonu iptal et', { type: 'button' });
+      const b = el('button', 'btn-cancel', t('cancelBtn'), { type: 'button' });
       if (!r.cancellable) {
         b.disabled = true;
-        b.title = 'Ücretsiz iptal süresi geçti. 0850 000 00 00';
+        b.title = t('cancelExpiredNote');
         c.appendChild(b);
-        c.appendChild(el('small', 'res-note', 'Ücretsiz iptal süresi (alıştan 24 saat önce) geçti. İptal için 0850 000 00 00 numaralı hattı arayın.'));
+        c.appendChild(el('small', 'res-note', t('cancelExpiredNote')));
       } else {
         b.addEventListener('click', () => opts.cancel(r, b));
         c.appendChild(b);
-        c.appendChild(el('small', 'res-note', 'Ücretsiz iptal: ' + new Date(r.cancel_deadline).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) + ' tarihine kadar.'));
+        const locTag = I && I.lang() === 'en' ? 'en-GB' : (I && I.lang() === 'de' ? 'de-DE' : 'tr-TR');
+        c.appendChild(el('small', 'res-note', t('cancelUntilNote', { d: new Date(r.cancel_deadline).toLocaleString(locTag, { dateStyle: 'medium', timeStyle: 'short' }) })));
       }
     }
     return c;
@@ -415,7 +443,7 @@
   }
 
   function doCancel(r, btn, phone, done) {
-    if (!window.confirm(r.code + ' kodlu rezervasyonu iptal etmek istiyor musunuz?')) return;
+    if (!window.confirm(t('cancelConfirm', { code: r.code }))) return;
     btn.disabled = true;
     V.post('/api/reservations/' + encodeURIComponent(r.code) + '/cancel', { phone: phone })
       .then(() => { done(); refreshAvailability(); })
@@ -449,9 +477,9 @@
     const ok = Object.keys(rules).map(validateField).every(Boolean);
     msg.className = 'form-msg';
     $('#booking-result').hidden = true;
-    if (!ok) { msg.textContent = 'Lütfen işaretli alanları düzeltin.'; msg.classList.add('err'); return; }
+    if (!ok) { msg.textContent = t('errFixFields'); msg.classList.add('err'); return; }
     const btn = $('#submit-booking');
-    btn.disabled = true; msg.textContent = 'Rezervasyon kaydediliyor…';
+    btn.disabled = true; msg.textContent = t('savingBooking');
     const chosenLoc = chosenLocObj();
     V.post('/api/reservations', {
       fullname: $('#fullname').value, phone: $('#phone').value, email: $('#email').value,
@@ -482,16 +510,16 @@
   function showResult(res) {
     const box = $('#booking-result');
     box.innerHTML = '';
-    box.appendChild(el('h3', null, 'Rezervasyonunuz onaylandı'));
-    box.appendChild(el('p', 'res-sub', 'Aşağıdaki kodu ve telefon numaranızı saklayın. Rezervasyonu bunlarla sorgulayabilir veya iptal edebilirsiniz.'));
+    box.appendChild(el('h3', null, t('resConfirmed')));
+    box.appendChild(el('p', 'res-sub', t('resConfirmedSub')));
     box.appendChild(resCard(res.reservation));
     const notes = [];
-    if (res.quote.first_free) notes.push('İlk rezervasyon avantajı: ek sürücü ücretsiz uygulandı.');
-    if (res.quote.weekend) notes.push('Hafta sonu indirimi uygulandı.');
+    if (res.quote.first_free) notes.push(t('noteFirstFree'));
+    if (res.quote.weekend) notes.push(t('noteWeekendApplied'));
     if (notes.length) box.appendChild(el('p', 'res-sub', notes.join(' ')));
-    const copy = el('button', 'btn-ghost', 'Kodu kopyala', { type: 'button' });
+    const copy = el('button', 'btn-ghost', t('copyCode'), { type: 'button' });
     copy.addEventListener('click', () => {
-      const done = () => { copy.textContent = 'Kopyalandı'; };
+      const done = () => { copy.textContent = t('copiedCode'); };
       if (navigator.clipboard) navigator.clipboard.writeText(res.reservation.code).then(done, () => { copy.textContent = res.reservation.code; });
       else copy.textContent = res.reservation.code;
     });
@@ -510,11 +538,11 @@
   function renderCatalog() {
     const tabs = $('#catalog-tabs');
     tabs.innerHTML = '';
-    [{ slug: 'all', name: 'Tümü' }].concat(V.categories).forEach((c) => {
+    [{ slug: 'all', name: t('allTab') }].concat(V.categories).forEach((c) => {
       const on = c.slug === catTab;
       const count = c.slug === 'all' ? V.models.length : V.modelsOf(c.slug).length;
       const b = el('button', 'tab' + (on ? ' active' : ''), null, { type: 'button', role: 'tab', id: 'tab-' + c.slug, 'aria-selected': String(on) });
-      b.appendChild(document.createTextNode(c.name));
+      b.appendChild(document.createTextNode(c.slug === 'all' ? c.name : cName(c)));
       b.appendChild(el('span', 'tab-count', String(count)));
       b.addEventListener('click', () => { catTab = c.slug; renderCatalog(); });
       tabs.appendChild(b);
@@ -525,26 +553,26 @@
     V.models.filter((m) => catTab === 'all' || m.category === catTab).forEach((m) => {
       const c = V.cat(m.category);
       const card = el('article', 'car-card', null, { id: 'car-' + m.id });
-      const pic = el('button', 'car-pic', null, { type: 'button', 'aria-label': m.name + ' detayları' });
+      const pic = el('button', 'car-pic', null, { type: 'button', 'aria-label': m.name + ' ' + t('detailShort') });
       pic.appendChild(el('img', null, null, { src: m.image, alt: m.name, loading: 'lazy' }));
       pic.addEventListener('click', () => openDetail(m.category, m.id));
       card.appendChild(pic);
       const body = el('div', 'car-body');
       const topRow = el('div', 'car-plate-row');
-      topRow.appendChild(el('span', 'car-cat', c.name));
+      topRow.appendChild(el('span', 'car-cat', cName(c)));
       topRow.appendChild(plateBadge('23 VLR ' + String(100 + m.id)));
       body.appendChild(topRow);
       body.appendChild(el('h3', 'car-name', m.name));
-      body.appendChild(el('p', 'car-sub', m.color + ' · ' + c.seats + ' kişi · ' + c.transmission + ' · ' + c.fuel));
+      body.appendChild(el('p', 'car-sub', mColor(m.color) + ' · ' + t('seatsUnit', { n: c.seats }) + ' · ' + cTrans(c.transmission) + ' · ' + cFuel(c.fuel)));
       const foot = el('div', 'car-foot');
       const price = el('div', 'car-price');
       price.appendChild(el('strong', null, V.fmt(c.daily_price)));
-      price.appendChild(el('small', null, ' / gün'));
+      price.appendChild(el('small', null, t('perDay')));
       foot.appendChild(price);
       const acts = el('div', 'car-actions');
-      const d = el('button', 'btn-ghost btn-sm', 'Detay', { type: 'button', id: 'car-detail-' + m.id });
+      const d = el('button', 'btn-ghost btn-sm', t('detailShort'), { type: 'button', id: 'car-detail-' + m.id });
       d.addEventListener('click', () => openDetail(m.category, m.id));
-      const k = el('button', 'btn-primary btn-sm', 'Kirala', { type: 'button', id: 'car-book-' + m.id });
+      const k = el('button', 'btn-primary btn-sm', t('rentShort'), { type: 'button', id: 'car-book-' + m.id });
       k.addEventListener('click', () => goBook(m.category, m.id));
       acts.appendChild(d); acts.appendChild(k);
       foot.appendChild(acts);
@@ -560,35 +588,35 @@
     if (!c) return;
     const ms = V.modelsOf(slug);
     const m = modelId ? V.model(modelId) : (ms[0] || null);
-    const title = m ? m.name : c.name;
+    const title = m ? m.name : cName(c);
     const w = el('div', 'detail');
     w.appendChild(el('img', 'detail-img', null, { src: (m || c).image, alt: title }));
     const side = el('div', 'detail-side');
     side.appendChild(modalTitle(title));
-    if (m) side.appendChild(el('p', 'detail-cat', c.name + ' sınıfı · ' + m.color));
+    if (m) side.appendChild(el('p', 'detail-cat', t('classSuffix', { name: cName(c) }) + ' · ' + mColor(m.color)));
     const dp = el('div', 'detail-plate');
     dp.appendChild(plateBadge(m ? '23 VLR ' + String(100 + m.id) : '23 VELLORA'));
     side.appendChild(dp);
-    side.appendChild(el('p', 'detail-price', V.fmt(c.daily_price) + ' / gün'));
-    side.appendChild(el('p', 'detail-desc', c.description));
+    side.appendChild(el('p', 'detail-price', V.fmt(c.daily_price) + t('perDay')));
+    side.appendChild(el('p', 'detail-desc', cDesc(c)));
     const chips = el('div', 'chips');
-    [c.seats + ' kişilik', c.bags + ' bavul', c.transmission, c.fuel, 'Filoda ' + (m ? m.fleet : c.fleet) + ' araç'].forEach((t) => chips.appendChild(el('span', 'chip', t)));
+    [t('seatsCapUnit', { n: c.seats }), t('bagsUnit', { n: c.bags }), cTrans(c.transmission), cFuel(c.fuel), t('fleetCountChip', { n: m ? m.fleet : c.fleet })].forEach((tx) => chips.appendChild(el('span', 'chip', tx)));
     side.appendChild(chips);
 
     if (ms.length > 1) {
-      side.appendChild(el('p', 'detail-sub', c.name + ' sınıfındaki modeller'));
+      side.appendChild(el('p', 'detail-sub', t('modelsInClass', { name: cName(c) })));
       const th = el('div', 'thumbs');
       ms.forEach((x) => {
-        const t = el('button', 'thumb' + (m && m.id === x.id ? ' active' : ''), null, { type: 'button', title: x.name, 'aria-label': x.name });
-        t.appendChild(el('img', null, null, { src: x.image, alt: '' }));
-        t.appendChild(el('span', null, x.name));
-        t.addEventListener('click', () => openDetail(slug, x.id));
-        th.appendChild(t);
+        const tb = el('button', 'thumb' + (m && m.id === x.id ? ' active' : ''), null, { type: 'button', title: x.name, 'aria-label': x.name });
+        tb.appendChild(el('img', null, null, { src: x.image, alt: '' }));
+        tb.appendChild(el('span', null, x.name));
+        tb.addEventListener('click', () => openDetail(slug, x.id));
+        th.appendChild(tb);
       });
       side.appendChild(th);
     }
-    side.appendChild(el('p', 'detail-note', 'Kasko ve 7/24 yol yardımı dahildir. Modeller "veya benzeri" olarak sunulur. Müsaitlik için rezervasyon formunda nokta ve tarih seçin.'));
-    const b = el('button', 'btn-primary', m ? 'Bu modeli kirala' : 'Bu sınıfı kirala', { type: 'button', id: 'detail-book' });
+    side.appendChild(el('p', 'detail-note', t('detailNote')));
+    const b = el('button', 'btn-primary', m ? t('bookThisModel') : t('bookThisClass'), { type: 'button', id: 'detail-book' });
     b.addEventListener('click', () => { closeModal(); goBook(slug, m ? m.id : ''); });
     side.appendChild(b);
     w.appendChild(side);
@@ -599,8 +627,8 @@
   /* ---------- Arama ---------- */
   function openSearch() {
     const w = el('div', 'search');
-    w.appendChild(modalTitle('Araç ara'));
-    const inp = el('input', 'search-input', null, { type: 'search', id: 'search-input', placeholder: 'Örn. elektrikli, SUV, otomatik, 5 kişi…', autocomplete: 'off', 'aria-label': 'Araç ara' });
+    w.appendChild(modalTitle(t('searchTitle')));
+    const inp = el('input', 'search-input', null, { type: 'search', id: 'search-input', placeholder: t('searchPh'), autocomplete: 'off', 'aria-label': t('searchTitle') });
     const list = el('div', 'search-list');
     w.appendChild(inp); w.appendChild(list);
 
@@ -609,19 +637,19 @@
       list.innerHTML = '';
       const found = V.models.filter((m) => {
         const c = V.cat(m.category);
-        const hay = (m.name + ' ' + m.color + ' ' + c.name + ' ' + c.slug + ' ' + c.description + ' ' + c.fuel + ' ' + c.transmission + ' ' + c.seats + ' kişi ' + c.daily_price).toLocaleLowerCase('tr');
-        return q.split(/\s+/).every((t) => hay.indexOf(t) > -1);
+        const hay = (m.name + ' ' + m.color + ' ' + mColor(m.color) + ' ' + c.name + ' ' + cName(c) + ' ' + c.slug + ' ' + c.description + ' ' + cDesc(c) + ' ' + c.fuel + ' ' + cFuel(c.fuel) + ' ' + c.transmission + ' ' + cTrans(c.transmission) + ' ' + c.seats + ' ' + c.daily_price).toLocaleLowerCase('tr');
+        return q.split(/\s+/).every((tk) => hay.indexOf(tk) > -1);
       });
-      if (!found.length) { list.appendChild(el('p', 'search-empty', 'Sonuç bulunamadı. Başka bir arama deneyin.')); return; }
+      if (!found.length) { list.appendChild(el('p', 'search-empty', t('searchEmpty'))); return; }
       found.forEach((m) => {
         const c = V.cat(m.category);
         const b = el('button', 'search-row', null, { type: 'button', id: 'search-' + m.id });
         b.appendChild(el('img', null, null, { src: m.image, alt: '' }));
-        const t = el('span', 'search-text');
-        t.appendChild(el('strong', null, m.name));
-        t.appendChild(el('small', null, c.name + ' · ' + m.color + ' · ' + c.seats + ' kişi · ' + c.transmission + ' · ' + c.fuel));
-        b.appendChild(t);
-        b.appendChild(el('b', null, V.fmt(c.daily_price) + '/gün'));
+        const tx = el('span', 'search-text');
+        tx.appendChild(el('strong', null, m.name));
+        tx.appendChild(el('small', null, cName(c) + ' · ' + mColor(m.color) + ' · ' + t('seatsUnit', { n: c.seats }) + ' · ' + cTrans(c.transmission) + ' · ' + cFuel(c.fuel)));
+        b.appendChild(tx);
+        b.appendChild(el('b', null, V.fmt(c.daily_price) + t('perDayShort')));
         b.addEventListener('click', () => { closeModal(); openDetail(m.category, m.id); });
         list.appendChild(b);
       });
@@ -636,14 +664,14 @@
   /* ---------- Rezervasyon sorgula ---------- */
   function openLookup() {
     const w = el('div', 'lookup');
-    w.appendChild(modalTitle('Rezervasyonumu sorgula'));
-    w.appendChild(el('p', 'detail-desc', 'Rezervasyon kodunuzu ve rezervasyonda kullandığınız telefon numarasını girin.'));
+    w.appendChild(modalTitle(t('lookupTitle')));
+    w.appendChild(el('p', 'detail-desc', t('lookupDesc')));
     const f = el('form', 'lookup-form', null, { novalidate: '' });
-    const f1 = el('div', 'field'); f1.appendChild(el('label', null, 'Rezervasyon kodu', { for: 'l-code' }));
+    const f1 = el('div', 'field'); f1.appendChild(el('label', null, t('lookupCodeLbl'), { for: 'l-code' }));
     f1.appendChild(el('input', null, null, { id: 'l-code', type: 'text', placeholder: 'VL-XXXXXX', autocomplete: 'off', maxlength: '12' }));
-    const f2 = el('div', 'field'); f2.appendChild(el('label', null, 'Telefon', { for: 'l-phone' }));
-    f2.appendChild(el('input', null, null, { id: 'l-phone', type: 'tel', placeholder: '05xx xxx xx xx', autocomplete: 'tel' }));
-    const btn = el('button', 'btn-primary', 'Sorgula', { type: 'submit', id: 'lookup-submit' });
+    const f2 = el('div', 'field'); f2.appendChild(el('label', null, t('lblPhone'), { for: 'l-phone' }));
+    f2.appendChild(el('input', null, null, { id: 'l-phone', type: 'tel', placeholder: t('phPhone'), autocomplete: 'tel' }));
+    const btn = el('button', 'btn-primary', t('lookupBtn'), { type: 'submit', id: 'lookup-submit' });
     const m = el('p', 'form-msg', '', { role: 'status' });
     const out = el('div', 'lookup-out');
     [f1, f2, btn, m].forEach((n) => f.appendChild(n));
@@ -653,7 +681,7 @@
       e.preventDefault();
       const code = $('#l-code', f).value, phone = $('#l-phone', f).value;
       m.className = 'form-msg'; m.textContent = ''; out.innerHTML = '';
-      if (!code.trim() || !phone.trim()) { m.textContent = 'Kod ve telefon numarasını girin.'; m.classList.add('err'); return; }
+      if (!code.trim() || !phone.trim()) { m.textContent = t('lookupErr'); m.classList.add('err'); return; }
       btn.disabled = true;
       V.post('/api/reservations/lookup', { code: code, phone: phone }).then((r) => {
         remember(r.code, phone);
@@ -678,42 +706,102 @@
   const INFO = {
     delivery: () => {
       const e = V.extras.filter((x) => x.key === 'delivery')[0];
+      const fee = V.fmt(e ? e.price : 300);
+      const lg = I ? I.lang() : 'tr';
+      const goFn = () => { const c = document.getElementById('extra-delivery'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); } document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' }); };
+      if (lg === 'en') return {
+        title: 'Doorstep Delivery',
+        paras: ['Skip the pickup counter: simply select "Doorstep delivery" in the booking form and enter your address.', 'A flat one-time fee of ' + fee + ' is added automatically.', 'Your vehicle arrives at 10:00 AM on pickup day and is returned to your chosen hub.'],
+        action: { label: 'Go to Booking', fn: goFn }
+      };
+      if (lg === 'de') return {
+        title: 'Zustellung an Wunschadresse',
+        paras: ['Kein Warten am Schalter: Wählen Sie im Buchungsformular „Zustellung an Wunschadresse“ und geben Sie Ihre Adresse an.', 'Die einmalige Gebühr von ' + fee + ' wird automatisch berechnet.', 'Das Fahrzeug wird am Abholtag um 10:00 Uhr geliefert.'],
+        action: { label: 'Zur Buchung', fn: goFn }
+      };
       return {
         title: 'Adrese teslimat',
         paras: ['Aracı teslim noktasında beklemek zorunda değilsiniz. Rezervasyon formunda “Adrese teslimat” seçeneğini işaretleyip açık adresinizi yazmanız yeterli.',
-          'Ücret tek sefer ' + V.fmt(e ? e.price : 0) + ' olup toplam tutara otomatik eklenir.',
+          'Ücret tek sefer ' + fee + ' olup toplam tutara otomatik eklenir.',
           'Araç alış gününde saat 10:00\'da adresinize getirilir, iade seçtiğiniz teslim noktasına yapılır.'],
-        action: { label: 'Rezervasyona git', fn: () => { const c = document.getElementById('extra-delivery'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); } document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' }); } }
+        action: { label: 'Rezervasyona git', fn: goFn }
       };
     },
-    roadside: () => ({
-      title: '7/24 Yol yardımı',
-      paras: ['Tüm kiralamalara kasko ve yol yardımı dahildir. Arıza, lastik patlaması, akü ve yakıt bitmesi gibi durumlarda 7/24 destek alırsınız.',
-        'Yol yardımı için 0850 000 00 00 numaralı hattı arayın; aracın plakasını ve konumunuzu söylemeniz yeterli.'],
-      action: { label: '0850 000 00 00 numarasını ara', href: 'tel:08500000000' }
-    }),
-    about: () => ({
-      title: 'Hakkımızda',
-      paras: ['Vellora, ekonomik şehir araçlarından lüks cabrio modellere kadar ' + (V.stats.categories || 0) + ' farklı sınıfta ' + (V.stats.models || 0) + ' model, toplam ' + (V.stats.vehicles || 0) + ' araçlık filo ve ' + (V.stats.locations || 0) + ' teslim noktası sunan bir araç kiralama platformudur.',
-        'Bu site, Nesne Tabanlı Programlama dönem projesi kapsamında hazırlanmış bir prototiptir. Marka, fiyat ve iletişim bilgileri örnektir.']
-    }),
-    terms: () => ({
-      title: 'Kiralama koşulları',
-      list: ['Minimum sürücü yaşı 21, ehliyet süresi en az 2 yıl olmalıdır.',
-        'Teslim alırken kimlik ve kredi kartı gerekir.',
-        'Alış saati 10:00\'dır. Araç, alındığı teslim noktasına iade edilir.',
-        'Alıştan 24 saat öncesine kadar iptal ücretsizdir. Sonrasında iptal için destek hattı aranır.',
-        'Hafta sonu (Cumartesi/Pazar) başlayan kiralamalarda %15 indirim uygulanır.',
-        'Yeni müşterilerde ilk rezervasyonda ek sürücü ücretsizdir.',
-        'Kasko ve 7/24 yol yardımı tüm kiralamalara dahildir.',
-        'Bir rezervasyon en fazla ' + (V.policy.maxDays || 60) + ' gün sürebilir.']
-    }),
-    privacy: () => ({
-      title: 'Gizlilik',
-      paras: ['Rezervasyon sırasında girdiğiniz ad, telefon ve (varsa) e-posta bilgileri yalnızca rezervasyonunuzu yönetmek ve sizinle iletişim kurmak için veritabanında saklanır.',
-        'Rezervasyonunuza yalnızca rezervasyon kodu ve telefon numarasıyla erişilebilir. Bilgileriniz üçüncü kişilerle paylaşılmaz.',
-        'Bu bir okul projesi prototipidir; gerçek kişisel veri girmeniz önerilmez.']
-    })
+    roadside: () => {
+      const lg = I ? I.lang() : 'tr';
+      if (lg === 'en') return {
+        title: '24/7 Roadside Assistance',
+        paras: ['Comprehensive insurance and 24/7 roadside assistance are included in every rental.', 'Call 0850 000 00 00 anytime with your license plate and location for immediate support.'],
+        action: { label: 'Call 0850 000 00 00', href: 'tel:08500000000' }
+      };
+      if (lg === 'de') return {
+        title: '24/7 Pannenhilfe',
+        paras: ['Vollkasko und Pannenhilfe sind bei jeder Miete inklusive.', 'Rufen Sie jederzeit 0850 000 00 00 an und nennen Sie Kennzeichen sowie Standort.'],
+        action: { label: '0850 000 00 00 anrufen', href: 'tel:08500000000' }
+      };
+      return {
+        title: '7/24 Yol yardımı',
+        paras: ['Tüm kiralamalara kasko ve yol yardımı dahildir. Arıza, lastik patlaması, akü ve yakıt bitmesi gibi durumlarda 7/24 destek alırsınız.',
+          'Yol yardımı için 0850 000 00 00 numaralı hattı arayın; aracın plakasını ve konumunuzu söylemeniz yeterli.'],
+        action: { label: '0850 000 00 00 numarasını ara', href: 'tel:08500000000' }
+      };
+    },
+    about: () => {
+      const lg = I ? I.lang() : 'tr';
+      if (lg === 'en') return {
+        title: 'About Us',
+        paras: ['Vellora offers ' + (V.stats.models || 15) + ' models across ' + (V.stats.categories || 7) + ' segments, with ' + (V.stats.vehicles || 32) + ' fleet vehicles across ' + (V.stats.locations || 9) + ' pickup hubs.', 'Developed as an Object-Oriented Programming term project prototype.']
+      };
+      if (lg === 'de') return {
+        title: 'Über uns',
+        paras: ['Vellora bietet ' + (V.stats.models || 15) + ' Modelle in ' + (V.stats.categories || 7) + ' Klassen mit ' + (V.stats.vehicles || 32) + ' Fahrzeugen an ' + (V.stats.locations || 9) + ' Stationen.', 'Entwickelt als Semesterprojekt im Fach Objektorientierte Programmierung.']
+      };
+      return {
+        title: 'Hakkımızda',
+        paras: ['Vellora, ekonomik şehir araçlarından lüks cabrio modellere kadar ' + (V.stats.categories || 0) + ' farklı sınıfta ' + (V.stats.models || 0) + ' model, toplam ' + (V.stats.vehicles || 0) + ' araçlık filo ve ' + (V.stats.locations || 0) + ' teslim noktası sunan bir araç kiralama platformudur.',
+          'Bu site, Nesne Tabanlı Programlama dönem projesi kapsamında hazırlanmış bir prototiptir. Marka, fiyat ve iletişim bilgileri örnektir.']
+      };
+    },
+    terms: () => {
+      const lg = I ? I.lang() : 'tr';
+      const maxD = V.policy.maxDays || 60;
+      if (lg === 'en') return {
+        title: 'Rental Terms',
+        list: ['Minimum driver age is 21 with at least 2 years of valid license.', 'Valid ID and credit card required at handover.', 'Standard pickup time is 10:00 AM.', 'Free cancellation up to 24 hours prior to pickup.', '15% discount applies automatically to Saturday/Sunday pickups.', 'Free additional driver on your first booking.', 'Maximum single rental duration is ' + maxD + ' days.']
+      };
+      if (lg === 'de') return {
+        title: 'Mietbedingungen',
+        list: ['Mindestalter 21 Jahre, Führerschein seit mindestens 2 Jahren.', 'Ausweis und Kreditkarte bei Fahrzeugübergabe erforderlich.', 'Abholzeit 10:00 Uhr.', 'Kostenlose Stornierung bis 24 Std. vor Abholung.', '15 % Rabatt bei Abholung am Wochenende (Sa/So).', 'Kostenloser Zusatzfahrer bei Erstbuchung.', 'Maximale Mietdauer: ' + maxD + ' Tage.']
+      };
+      return {
+        title: 'Kiralama koşulları',
+        list: ['Minimum sürücü yaşı 21, ehliyet süresi en az 2 yıl olmalıdır.',
+          'Teslim alırken kimlik ve kredi kartı gerekir.',
+          'Alış saati 10:00\'dır. Araç, alındığı teslim noktasına iade edilir.',
+          'Alıştan 24 saat öncesine kadar iptal ücretsizdir. Sonrasında iptal için destek hattı aranır.',
+          'Hafta sonu (Cumartesi/Pazar) başlayan kiralamalarda %15 indirim uygulanır.',
+          'Yeni müşterilerde ilk rezervasyonda ek sürücü ücretsizdir.',
+          'Kasko ve 7/24 yol yardımı tüm kiralamalara dahildir.',
+          'Bir rezervasyon en fazla ' + maxD + ' gün sürebilir.']
+      };
+    },
+    privacy: () => {
+      const lg = I ? I.lang() : 'tr';
+      if (lg === 'en') return {
+        title: 'Privacy Policy',
+        paras: ['Name, phone number, and optional email entered during booking are stored solely to manage your reservation.', 'Reservations can only be accessed with both your booking code and phone number.', 'This is an academic prototype; please avoid entering real sensitive personal data.']
+      };
+      if (lg === 'de') return {
+        title: 'Datenschutz',
+        paras: ['Name, Telefonnummer und optionale E-Mail werden ausschließlich zur Verwaltung Ihrer Buchung gespeichert.', 'Zugriff auf Buchungen erfolgt nur mit Buchungscode und Telefonnummer.', 'Dies ist ein Studienprototyp; bitte keine echten sensiblen Daten eingeben.']
+      };
+      return {
+        title: 'Gizlilik',
+        paras: ['Rezervasyon sırasında girdiğiniz ad, telefon ve (varsa) e-posta bilgileri yalnızca rezervasyonunuzu yönetmek ve sizinle iletişim kurmak için veritabanında saklanır.',
+          'Rezervasyonunuza yalnızca rezervasyon kodu ve telefon numarasıyla erişilebilir. Bilgileriniz üçüncü kişilerle paylaşılmaz.',
+          'Bu bir okul projesi prototipidir; gerçek kişisel veri girmeniz önerilmez.']
+      };
+    }
   };
 
   function openInfo(key) {
@@ -737,15 +825,15 @@
     const m = $('#support-msg');
     m.className = 'form-msg';
     const checks = {
-      's-name': $('#s-name').value.trim().length >= 2 ? '' : 'Adınızı yazın.',
+      's-name': $('#s-name').value.trim().length >= 2 ? '' : t('errSupportName'),
       's-phone': rules.phone($('#s-phone').value),
-      's-message': $('#s-message').value.trim().length >= 5 ? '' : 'Mesajınız en az 5 karakter olmalı.'
+      's-message': $('#s-message').value.trim().length >= 5 ? '' : t('errSupportMsg')
     };
     Object.keys(checks).forEach((k) => setError(k, checks[k]));
-    if (Object.keys(checks).some((k) => checks[k])) { m.textContent = 'Lütfen işaretli alanları düzeltin.'; m.classList.add('err'); return; }
+    if (Object.keys(checks).some((k) => checks[k])) { m.textContent = t('errFixFields'); m.classList.add('err'); return; }
     const btn = $('#support-submit'); btn.disabled = true;
     V.post('/api/messages', { name: $('#s-name').value, phone: $('#s-phone').value, message: $('#s-message').value })
-      .then(() => { m.textContent = 'Mesajınız alındı. En kısa sürede sizi arayacağız.'; m.classList.add('ok'); sf.reset(); })
+      .then(() => { m.textContent = t('supportSent'); m.classList.add('ok'); sf.reset(); })
       .catch((err) => { m.textContent = err.message; m.classList.add('err'); })
       .then(() => { btn.disabled = false; });
   });
@@ -753,6 +841,7 @@
   /* ---------- Öne Çıkanlar (Sürekli otomatik değişen vitrin) ---------- */
   let featTimer = 0;
   let featIdx = 0;
+  let refreshFeaturedHook = null;
 
   function renderFeatured() {
     const stage = $('#featured-card');
@@ -760,7 +849,6 @@
     const wrap = $('#featured-wrap');
     if (!stage || !strip || !V.models.length) return;
 
-    // Her sınıftan öne çıkan 1 amiral gemisi model seç (en fazla 6 vitrin aracı)
     const seen = {};
     const picks = [];
     const prefOrder = ['sedan', 'suv', 'elektrikli', 'luks', 'hibrit', 'minivan', 'ekonomik'];
@@ -788,21 +876,21 @@
       const applyContent = () => {
         $('#feat-img').src = m.image;
         $('#feat-img').alt = m.name;
-        $('#feat-badge').textContent = c.name;
+        $('#feat-badge').textContent = cName(c);
         $('#feat-counter').textContent = '0' + (featIdx + 1) + ' / 0' + picks.length;
-        $('#feat-cat').textContent = c.name + ' Sınıfı · ' + m.color;
+        $('#feat-cat').textContent = t('classSuffix', { name: cName(c) }) + ' · ' + mColor(m.color);
         const plateSlot = $('#feat-plate');
         plateSlot.innerHTML = '';
         plateSlot.appendChild(plateBadge('23 VLR ' + String(100 + m.id)));
         $('#feat-title').textContent = m.name;
-        $('#feat-desc').textContent = c.description;
+        $('#feat-desc').textContent = cDesc(c);
         const specs = $('#feat-specs');
         specs.innerHTML = '';
-        [c.seats + ' Kişilik', c.bags + ' Bavul', c.transmission, c.fuel, 'Kasko & 7/24 Yardım'].forEach((s) => {
+        [t('seatsCapUnit', { n: c.seats }), t('bagsUnit', { n: c.bags }), cTrans(c.transmission), cFuel(c.fuel), t('insuranceBadge')].forEach((s) => {
           specs.appendChild(el('span', 'featured-spec', s));
         });
         $('#feat-price').textContent = V.fmt(c.daily_price);
-        $('#feat-weekend').textContent = 'Hafta sonu %15 indirimle: ' + V.fmt(Math.round(c.daily_price * 0.85)) + '/gün';
+        $('#feat-weekend').textContent = t('weekendWithPrice', { p: V.fmt(Math.round(c.daily_price * 0.85)) });
         $('#feat-detail-btn').onclick = () => openDetail(m.category, m.id);
         $('#feat-book-btn').onclick = () => goBook(m.category, m.id);
       };
@@ -817,7 +905,6 @@
         applyContent();
       }
 
-      // Alt şerit aktiflik ve ilerleme çubuğunu sıfırla
       $$('.featured-pill', strip).forEach((btn, i) => {
         const active = i === featIdx;
         btn.classList.toggle('active', active);
@@ -837,19 +924,21 @@
       }, 3600);
     }
 
-    strip.innerHTML = '';
-    picks.forEach((m, i) => {
-      const c = V.cat(m.category);
-      const pill = el('button', 'featured-pill' + (i === 0 ? ' active' : ''), null, { type: 'button', 'aria-label': m.name });
-      pill.appendChild(el('img', null, null, { src: m.image, alt: '' }));
-      const txt = el('span', 'featured-pill-txt');
-      txt.appendChild(el('strong', null, m.name));
-      txt.appendChild(el('small', null, V.fmt(c.daily_price) + '/gün'));
-      pill.appendChild(txt);
-      pill.appendChild(el('span', 'featured-progress'));
-      pill.addEventListener('click', () => { showSlide(i, true); scheduleNext(); });
-      strip.appendChild(pill);
-    });
+    function buildStrip() {
+      strip.innerHTML = '';
+      picks.forEach((m, i) => {
+        const c = V.cat(m.category);
+        const pill = el('button', 'featured-pill' + (i === featIdx ? ' active' : ''), null, { type: 'button', 'aria-label': m.name });
+        pill.appendChild(el('img', null, null, { src: m.image, alt: '' }));
+        const txt = el('span', 'featured-pill-txt');
+        txt.appendChild(el('strong', null, m.name));
+        txt.appendChild(el('small', null, V.fmt(c.daily_price) + t('perDayShort')));
+        pill.appendChild(txt);
+        pill.appendChild(el('span', 'featured-progress'));
+        pill.addEventListener('click', () => { showSlide(i, true); scheduleNext(); });
+        strip.appendChild(pill);
+      });
+    }
 
     $('#feat-prev').onclick = () => { showSlide(featIdx - 1, true); scheduleNext(); };
     $('#feat-next').onclick = () => { showSlide(featIdx + 1, true); scheduleNext(); };
@@ -857,6 +946,8 @@
     wrap.addEventListener('mouseenter', () => { paused = true; wrap.classList.add('is-paused'); });
     wrap.addEventListener('mouseleave', () => { paused = false; wrap.classList.remove('is-paused'); });
 
+    refreshFeaturedHook = () => { buildStrip(); showSlide(featIdx, false); };
+    buildStrip();
     showSlide(0, false);
     scheduleNext();
   }
@@ -937,7 +1028,8 @@
     document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' });
   }
 
-  function openCampaignDetail(c) {
+  function openCampaignDetail(rawC) {
+    const c = I ? I.campaign(rawC) : rawC;
     const cat = V.cat(c.slug);
     const w = el('div', 'info');
     w.appendChild(modalTitle(c.title));
@@ -946,14 +1038,12 @@
     w.appendChild(el('p', 'detail-desc', c.desc));
     const ul = el('ul', 'info-list');
     [
-      'Kapsanan sınıf: ' + (cat ? cat.name + ' (' + V.fmt(cat.daily_price) + '/gün)' : c.segment),
-      'Standart kasko, periyodik yetkili servis bakımı ve 7/24 yol yardımı fiyata dahildir.',
-      'Alış saatinden (10:00) 24 saat öncesine kadar ücretsiz iptal hakkı geçerlidir.',
-      'Kampanya koşulları rezervasyon formuna aktarıldığında otomatik hesaplanır.'
-    ].forEach((t) => ul.appendChild(el('li', null, t)));
+      (cat ? cName(cat) + ' (' + V.fmt(cat.daily_price) + t('perDayShort') + ')' : c.segment),
+      t('detailNote')
+    ].forEach((tx) => ul.appendChild(el('li', null, tx)));
     w.appendChild(ul);
-    const btn = el('button', 'btn-primary', 'Keşfet ve Kirala', { type: 'button' });
-    btn.addEventListener('click', () => { closeModal(); applyCampaign(c); });
+    const btn = el('button', 'btn-primary', t('pkExploreBtn'), { type: 'button' });
+    btn.addEventListener('click', () => { closeModal(); applyCampaign(rawC); });
     w.appendChild(btn);
     openModal(w);
   }
@@ -1029,6 +1119,8 @@
     return { refresh: apply };
   }
 
+  let refreshCampaignsHook = null;
+
   function renderCampaigns() {
     const track = $('#pk-track');
     const viewport = $('#pk-viewport');
@@ -1036,11 +1128,11 @@
     if (!track || !viewport || !tabsBox) return;
 
     let curGroup = 'all';
-    const groups = [
-      { key: 'all', label: 'Tümü' },
-      { key: 'weekend', label: 'Hafta Sonu %15' },
-      { key: 'long', label: 'Uzun Dönem' },
-      { key: 'vip', label: 'VIP & Ek Sürücü' }
+    const getGroups = () => [
+      { key: 'all', label: t('allTab') },
+      { key: 'weekend', label: t('pkTabWeekend') },
+      { key: 'long', label: t('pkTabLong') },
+      { key: 'vip', label: t('pkTabVip') }
     ];
 
     const slider = createCarousel({
@@ -1050,6 +1142,7 @@
       prevBtns: [$('#pk-prev'), $('#pk-side-prev')],
       nextBtns: [$('#pk-next'), $('#pk-side-next')],
       onCycleTab: (dir) => {
+        const groups = getGroups();
         const ci = groups.findIndex((g) => g.key === curGroup);
         curGroup = groups[(ci + dir + groups.length) % groups.length].key;
         draw(false);
@@ -1058,14 +1151,15 @@
 
     function draw(keepIdx) {
       tabsBox.innerHTML = '';
-      groups.forEach((g) => {
+      getGroups().forEach((g) => {
         const b = el('button', 'pk-tab' + (curGroup === g.key ? ' active' : ''), g.label, { type: 'button' });
         b.addEventListener('click', () => { curGroup = g.key; draw(false); });
         tabsBox.appendChild(b);
       });
 
       track.innerHTML = '';
-      CAMPAIGNS.filter((c) => curGroup === 'all' || c.group === curGroup).forEach((c) => {
+      CAMPAIGNS.filter((raw) => curGroup === 'all' || raw.group === curGroup).forEach((raw) => {
+        const c = I ? I.campaign(raw) : raw;
         const cat = V.cat(c.slug);
         const basePrice = cat ? cat.daily_price : 1200;
         const shownPrice = Math.round(basePrice * c.discountRate);
@@ -1074,7 +1168,7 @@
         const media = el('div', 'pk-media');
         media.appendChild(el('img', null, null, { src: c.image, alt: c.title, loading: 'lazy' }));
         media.appendChild(el('span', 'pk-pill-left', c.badge));
-        media.appendChild(el('span', 'pk-pill-right', c.segment));
+        media.appendChild(el('span', 'pk-pill-right', cat ? cName(cat) : c.segment));
         media.appendChild(el('span', 'pk-model-line', c.models));
         card.appendChild(media);
 
@@ -1087,17 +1181,17 @@
 
         const foot = el('div', 'pk-foot');
         const pr = el('div', 'pk-price');
-        if (c.discountRate < 1) pr.appendChild(el('del', null, V.fmt(basePrice) + '/gün'));
+        if (c.discountRate < 1) pr.appendChild(el('del', null, V.fmt(basePrice) + t('perDayShort')));
         const st = el('strong', null, V.fmt(shownPrice));
-        st.appendChild(el('small', null, ' / gün\'den'));
+        st.appendChild(el('small', null, t('perDayFrom')));
         pr.appendChild(st);
         foot.appendChild(pr);
 
         const btns = el('div', 'pk-btns');
-        const infoBtn = el('button', 'btn-ghost btn-sm', 'Detay', { type: 'button' });
-        infoBtn.addEventListener('click', () => openCampaignDetail(c));
-        const goBtn = el('button', 'campaign-btn', 'Keşfet ve Kirala', { type: 'button' });
-        goBtn.addEventListener('click', () => applyCampaign(c));
+        const infoBtn = el('button', 'btn-ghost btn-sm', t('detailShort'), { type: 'button' });
+        infoBtn.addEventListener('click', () => openCampaignDetail(raw));
+        const goBtn = el('button', 'campaign-btn', t('pkExploreBtn'), { type: 'button' });
+        goBtn.addEventListener('click', () => applyCampaign(raw));
         btns.appendChild(infoBtn);
         btns.appendChild(goBtn);
         foot.appendChild(btns);
@@ -1110,6 +1204,7 @@
       requestAnimationFrame(() => slider.refresh(!!keepIdx));
     }
 
+    refreshCampaignsHook = () => draw(true);
     draw(false);
   }
 
@@ -1187,12 +1282,12 @@
     if (!track || !viewport || !tabs) return;
 
     let curCat = 'all';
-    const cats = [
-      { key: 'all', label: 'Tümü' },
-      { key: 'sport', label: 'Bisiklet & Port Bagaj' },
-      { key: 'family', label: 'Aile & Pati Dostu' },
-      { key: 'tech', label: 'Teknoloji & Soğutucu' },
-      { key: 'vip', label: 'VIP Teslimat & Kasko' }
+    const getCatsList = () => [
+      { key: 'all', label: t('allTab') },
+      { key: 'sport', label: t('srvTabSport') },
+      { key: 'family', label: t('srvTabFamily') },
+      { key: 'tech', label: t('srvTabTech') },
+      { key: 'vip', label: t('srvTabVip') }
     ];
 
     const slider = createCarousel({
@@ -1202,6 +1297,7 @@
       prevBtns: [$('#srv-prev'), $('#srv-side-prev')],
       nextBtns: [$('#srv-next'), $('#srv-side-next')],
       onCycleTab: (dir) => {
+        const cats = getCatsList();
         const ci = cats.findIndex((c) => c.key === curCat);
         curCat = cats[(ci + dir + cats.length) % cats.length].key;
         drawTabs();
@@ -1221,11 +1317,11 @@
     }
 
     function syncSummary() {
-      const activeList = SERVICES.filter(isSelected);
+      const activeList = SERVICES.filter(isSelected).map((x) => (I ? I.service(x) : x));
       if (bar) {
         bar.hidden = activeList.length === 0;
         if (activeList.length) {
-          $('#srv-bar-title').textContent = activeList.length + ' adet hizmet / aksesuar seçildi';
+          $('#srv-bar-title').textContent = t('srvPickedCount', { n: activeList.length });
           $('#srv-bar-list').textContent = activeList.map((x) => x.name).join(' · ');
         }
       }
@@ -1234,8 +1330,8 @@
         formAccBox.hidden = customOnly.length === 0;
         formAccBox.innerHTML = '';
         if (customOnly.length) {
-          const left = el('span', null, 'Seçilen Ek Aksesuarlar: ' + customOnly.map((x) => x.name + ' (+' + V.fmt(x.price) + (x.per === 'day' ? '/gün' : ' tek sefer') + ')').join(', '));
-          const clr = el('button', 'btn-ghost btn-sm', 'Temizle', { type: 'button' });
+          const left = el('span', null, t('srvFormPicked') + customOnly.map((x) => x.name + ' (+' + V.fmt(x.price) + (x.per === 'day' ? t('perDayShort') : t('onceFee')) + ')').join(', '));
+          const clr = el('button', 'btn-ghost btn-sm', t('clearBtn'), { type: 'button' });
           clr.addEventListener('click', () => { pickedCustomAcc.clear(); syncSummary(); drawCards(true); });
           formAccBox.appendChild(left);
           formAccBox.appendChild(clr);
@@ -1258,7 +1354,7 @@
 
     function drawTabs() {
       tabs.innerHTML = '';
-      cats.forEach((c) => {
+      getCatsList().forEach((c) => {
         const b = el('button', 'pk-tab' + (curCat === c.key ? ' active' : ''), c.label, { type: 'button' });
         b.addEventListener('click', () => { curCat = c.key; drawTabs(); drawCards(false); });
         tabs.appendChild(b);
@@ -1267,11 +1363,12 @@
 
     function drawCards(keepIdx) {
       track.innerHTML = '';
-      SERVICES.filter((s) => curCat === 'all' || s.cat === curCat).forEach((s) => {
+      SERVICES.filter((raw) => curCat === 'all' || raw.cat === curCat).forEach((raw) => {
+        const s = I ? I.service(raw) : raw;
         const dbExtra = V.extras.filter((x) => x.key === s.key)[0];
         const unitPrice = dbExtra ? dbExtra.price : s.price;
         const per = dbExtra ? dbExtra.per : s.per;
-        const added = isSelected(s);
+        const added = isSelected(raw);
 
         const card = el('article', 'srv-card' + (added ? ' is-added' : ''));
         const head = el('div', 'srv-head');
@@ -1288,11 +1385,11 @@
         const foot = el('div', 'srv-foot');
         const pr = el('div', 'srv-price');
         pr.appendChild(el('strong', null, '+' + V.fmt(unitPrice)));
-        pr.appendChild(el('small', null, per === 'day' ? ' / gün' : ' tek sefer'));
+        pr.appendChild(el('small', null, per === 'day' ? t('perDay') : t('onceFee')));
         foot.appendChild(pr);
 
-        const btn = el('button', 'srv-add-btn', added ? '✓ Pakete Eklendi' : '+ Pakete Ekle', { type: 'button' });
-        btn.addEventListener('click', () => toggleService(s));
+        const btn = el('button', 'srv-add-btn', added ? t('srvAdded') : t('srvAdd'), { type: 'button' });
+        btn.addEventListener('click', () => toggleService(raw));
         foot.appendChild(btn);
         card.appendChild(foot);
         track.appendChild(card);
@@ -1301,11 +1398,10 @@
       requestAnimationFrame(() => slider.refresh(!!keepIdx));
     }
 
-    $$('#extras input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => { syncSummary(); drawCards(true); }));
     const goBtn = $('#srv-go-book');
     if (goBtn) goBtn.onclick = () => document.getElementById('rezervasyon').scrollIntoView({ behavior: 'smooth' });
 
-    syncServicesHook = () => { syncSummary(); drawCards(true); };
+    syncServicesHook = () => { drawTabs(); syncSummary(); drawCards(true); };
     drawTabs();
     drawCards(false);
     syncSummary();
@@ -1339,6 +1435,23 @@
     });
   }
 
+  /* ---------- Dil değiştiğinde tüm dinamik bileşenleri anında güncelle ---------- */
+  window.addEventListener('vellora:lang', () => {
+    if (!V.categories.length) return;
+    fillPrices();
+    renderLocationOptions();
+    renderCarOptions();
+    renderModelOptions();
+    renderExtraCheckboxes();
+    updateHint();
+    refreshQuote();
+    renderCatalog();
+    if (refreshFeaturedHook) refreshFeaturedHook();
+    if (refreshCampaignsHook) refreshCampaignsHook();
+    if (syncServicesHook) syncServicesHook();
+    renderMine();
+  });
+
   /* ---------- Başlat ---------- */
-  V.ready.then(() => { fillStatic(); renderFeatured(); renderCatalog(); renderCampaigns(); renderServices(); renderModelOptions(); renderMine(); }).catch(offline);
+  V.ready.then(() => { fillStatic(); renderFeatured(); renderCatalog(); renderCampaigns(); renderServices(); renderModelOptions(); updateHint(); renderMine(); }).catch(offline);
 })();

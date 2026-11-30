@@ -4,6 +4,7 @@
     --bg: #070709;
     --bg-2: #0a0a0d;
     --card: #121216;
+    --surface-2: #0a0a0b;
     --line: rgba(255, 255, 255, 0.09);
     --text: #f5f5f7;
     --muted: #a1a1a6;
@@ -11,6 +12,19 @@
     --accent-2: #38bdf8;
     --danger: #ff6b6b;
     --nav-h: 48px;
+}
+
+html[data-theme="light"] {
+    --bg: #f4f6f9;
+    --bg-2: #e9eef5;
+    --card: #ffffff;
+    --surface-2: #f8fafc;
+    --line: rgba(15, 23, 42, 0.10);
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0d9488;
+    --accent-2: #0284c7;
+    --danger: #dc2626;
 }
 
 * {
@@ -203,7 +217,7 @@ nav.scrolled {
 }
 
 .navlink {
-    margin-inline: clamp(4px, 0.6vw, 9px);
+    margin-inline: clamp(3px, 0.48vw, 7.5px);
     font-size: 12.5px;
     color: #d3d3d3;
     position: relative;
@@ -235,8 +249,9 @@ nav.scrolled {
 }
 
 .navicon {
-    margin-left: 12px;
+    margin-left: 7px;
     display: flex;
+    color: #d3d3d3;
 }
 
 .respnavbar {
@@ -249,6 +264,7 @@ nav.scrolled {
     padding: 0;
     cursor: pointer;
     display: flex;
+    color: inherit;
 }
 
 /* ===== Bilgi çubuğu ===== */
@@ -262,7 +278,7 @@ nav.scrolled {
     text-align: center;
     background: var(--bg-2);
     border-bottom: 1px solid var(--line);
-    color: #d3d3d3;
+    color: var(--text);
 }
 
 .infobar a {
@@ -277,9 +293,10 @@ nav.scrolled {
     display: flex;
     justify-content: center;
     overflow: hidden;
-    background-color: var(--bg);
+    background-color: #070709;
     background-repeat: no-repeat;
     text-align: center;
+    color: #f5f5f7;
 }
 
 /* Yan kenarları siyaha karıştıran maske */
@@ -288,7 +305,7 @@ nav.scrolled {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(90deg, var(--bg) 0%, transparent 22%, transparent 78%, var(--bg) 100%);
+    background: linear-gradient(90deg, #070709 0%, transparent 22%, transparent 78%, #070709 100%);
     z-index: 1;
 }
 
@@ -344,8 +361,8 @@ nav.scrolled {
 
 .mainpage1::before {
     background:
-        linear-gradient(180deg, rgba(4, 6, 9, 0.56) 0%, rgba(4, 6, 9, 0.14) 34%, transparent 56%, transparent 76%, var(--bg) 100%),
-        linear-gradient(90deg, var(--bg) 0%, transparent 18%, transparent 82%, var(--bg) 100%);
+        linear-gradient(180deg, rgba(4, 6, 9, 0.56) 0%, rgba(4, 6, 9, 0.14) 34%, transparent 56%, transparent 78%, #070709 100%),
+        linear-gradient(90deg, #070709 0%, transparent 18%, transparent 82%, #070709 100%);
     z-index: 3;
 }
 
@@ -657,11 +674,12 @@ nav.scrolled {
     height: 560px;
     overflow: hidden;
     border-radius: 18px;
-    background-color: var(--card);
+    background-color: #101216;
     background-size: cover;
     background-repeat: no-repeat;
     background-position: center bottom;
     text-align: center;
+    color: #f5f5f7;
     border: 1px solid var(--line);
     transition: transform .4s ease, border-color .3s ease;
 }

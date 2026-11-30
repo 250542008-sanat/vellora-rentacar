@@ -60,12 +60,17 @@ function currentAdmin(req) {
   return { token: tok, user: s.user };
 }
 
-function systemPrompt() {
+function systemPrompt(lang) {
   const k = store.chatKnowledge();
-  return `Sen "Vella", Vellora Rent A Car'ın Türkçe konuşan yapay zeka asistanısın.
-Kısa, samimi ve net cevap ver (en fazla 4-5 cümle). Emoji kullanımı az olsun.
+  const langRule = lang === 'en'
+    ? 'Respond strictly in fluent, polite English (max 4-5 sentences).'
+    : lang === 'de'
+      ? 'Antworte ausschließlich auf flüssigem, freundlichem Deutsch (maximal 4-5 Sätze).'
+      : 'Kısa, samimi ve net Türkçe cevap ver (en fazla 4-5 cümle).';
+  return `Sen "Vella", Vellora Rent A Car'ın çok dilli yapay zeka asistanısın.
+${langRule} Emoji kullanımı az olsun.
 Sadece araç kiralama, Vellora hizmetleri, fiyatlar ve rezervasyonla ilgili sorulara cevap ver. Alakasız konularda nazikçe konuya yönlendir.
-Bilmediğin bir bilgiyi uydurma; "Destek hattımız 0850 000 00 00" de. Belirli tarihte müsaitlik sorulursa, sayfadaki rezervasyon formunda tarih seçildiğinde müsaitliğin anında görüneceğini söyle.
+Bilmediğin bir bilgiyi uydurma; destek hattı: 0850 000 00 00. Belirli tarihte müsaitlik sorulursa, sayfadaki rezervasyon formunda tarih seçildiğinde müsaitliğin anında görüneceğini söyle.
 
 FİLO (günlük fiyatlar):
 ${k.cats}
@@ -76,7 +81,7 @@ TESLİM NOKTALARI: ${k.locs}. Araç alındığı noktaya iade edilir.
 KOŞULLAR: Minimum yaş 21, en az 2 yıllık ehliyet, kimlik ve kredi kartı gerekli. Alış saati 10:00; alıştan ${store.FREE_CANCEL_HOURS} saat öncesine kadar ücretsiz iptal (sayfadan veya "Rezervasyonum" simgesinden kodla iptal edilir). Kasko ve 7/24 yol yardımı dahil.
 
 Kullanıcıya bir araç öneriyorsan cevabın EN SONUNA tam olarak şu etiketi ekle: [[SEC:Araç Adı]]
-(Araç Adı yukarıdaki listedeki adlardan biri olmalı, örn. [[SEC:Premium SUV]]).
+(Araç Adı yukarıdaki FİLO listesindeki Türkçe sınıf veya model adlarından biri olmalı, örn. [[SEC:Premium SUV]]).
 Bu bir okul projesi prototipidir; fiyatlar örnektir.`;
 }
 
@@ -138,7 +143,7 @@ async function handleChat(req, res) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt() }] },
+        systemInstruction: { parts: [{ text: systemPrompt(payload.lang) }] },
         contents,
         generationConfig: { temperature: 0.6, maxOutputTokens: 1024 }
       })
