@@ -382,6 +382,13 @@ function adminOverview() {
     GROUP BY c.id ORDER BY c.id DESC LIMIT 200`).all();
   const messages = db.prepare('SELECT * FROM messages ORDER BY id DESC LIMIT 100').all();
   const one = (sql, ...a) => db.prepare(sql).get(...a).n;
+  const locations = db.prepare(`
+    SELECT l.*,
+      (SELECT COUNT(*) FROM vehicles v WHERE v.location_id = l.id) AS vehicle_count,
+      (SELECT COUNT(*) FROM vehicles v WHERE v.location_id = l.id AND v.status = 'active') AS active_vehicles,
+      (SELECT COUNT(*) FROM reservations r JOIN vehicles v ON v.id = r.vehicle_id WHERE v.location_id = l.id AND r.status = 'active') AS active_reservations
+    FROM locations l
+    ORDER BY CASE WHEN l.city = 'Elazığ' THEN 0 ELSE 1 END, l.id`).all();
   return {
     stats: {
       vehicles: one('SELECT COUNT(*) AS n FROM vehicles'),
@@ -390,11 +397,12 @@ function adminOverview() {
       customers: one('SELECT COUNT(*) AS n FROM customers'),
       activeReservations: one("SELECT COUNT(*) AS n FROM reservations WHERE status = 'active'"),
       revenue: one("SELECT COALESCE(SUM(total), 0) AS n FROM reservations WHERE status = 'active'"),
-      messages: one('SELECT COUNT(*) AS n FROM messages')
+      messages: one('SELECT COUNT(*) AS n FROM messages'),
+      locations: locations.length
     },
     categories: getCategories(),
     models: getModels(),
-    locations: getLocations(),
+    locations,
     reservations, vehicles, customers, messages
   };
 }
@@ -521,6 +529,61 @@ function updateCategoryPrice(id, dailyPrice) {
   return { ok: true, daily_price: price };
 }
 
+function addLocation(b) {
+  const name = String((b && b.name) || '').trim().replace(/\s+/g, ' ');
+  const city = String((b && b.city) || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 3 || name.length > 60) throw new ApiError(400, 'Teslim noktası adı 3-60 karakter arasında olmalı.');
+  if (city.length < 2 || city.length > 40) throw new ApiError(400, 'Şehir adı 2-40 karakter arasında olmalı.');
+  const dup = db.prepare('SELECT id, name FROM locations').all()
+    .find((row) => row.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'));
+  if (dup) throw new ApiError(409, 'Bu teslim noktası zaten kayıtlı.');
+
+  const seedFleet = !(b && b.seed_fleet === false);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const locId = Number(db.prepare('INSERT INTO locations (name, city) VALUES (?, ?)').run(name, city).lastInsertRowid);
+    let seeded = 0;
+    if (seedFleet) {
+      const starterModels = db.prepare('SELECT MIN(id) AS id FROM models GROUP BY category_id ORDER BY category_id').all();
+      const insVeh = db.prepare("INSERT INTO vehicles (model_id, location_id, plate, year, status) VALUES (?, ?, ?, 2025, 'active')");
+      const checkPlate = db.prepare("SELECT 1 FROM vehicles WHERE REPLACE(UPPER(plate), ' ', '') = ?");
+      let seq = Number(db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM vehicles').get().m) + 500;
+      starterModels.forEach((m) => {
+        let plate;
+        do {
+          seq += 1;
+          plate = '23 VLR ' + seq;
+        } while (checkPlate.get(plate.replace(/\s+/g, '')));
+        insVeh.run(m.id, locId, plate);
+        seeded += 1;
+      });
+    }
+    db.exec('COMMIT');
+    return { ok: true, id: locId, name, city, seeded_vehicles: seeded };
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+function deleteLocation(id) {
+  const lid = Number(id);
+  const loc = db.prepare('SELECT id, name FROM locations WHERE id = ?').get(lid);
+  if (!loc) throw new ApiError(404, 'Teslim noktası bulunamadı.');
+  const hasRes = db.prepare('SELECT 1 FROM reservations r JOIN vehicles v ON v.id = r.vehicle_id WHERE v.location_id = ? LIMIT 1').get(lid);
+  if (hasRes) throw new ApiError(409, 'Bu teslim noktasına bağlı rezervasyon kayıtları bulunduğu için silinemez.');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('DELETE FROM vehicles WHERE location_id = ?').run(lid);
+    db.prepare('DELETE FROM locations WHERE id = ?').run(lid);
+    db.exec('COMMIT');
+    return { ok: true, name: loc.name };
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 function deleteMessage(id) {
   const r = db.prepare('DELETE FROM messages WHERE id = ?').run(Number(id));
   if (!r.changes) throw new ApiError(404, 'Mesaj bulunamadı.');
@@ -542,6 +605,6 @@ function chatKnowledge() {
 module.exports = {
   ApiError, bootstrap, getCategories, getModels, getLocations, getExtras, availability, quote,
   createReservation, lookup, mine, cancel, addMessage, addChatLog, adminOverview, setVehicleStatus,
-  addVehicle, deleteVehicle, markReservationPaid, updateCategoryPrice, deleteMessage, chatKnowledge,
+  addVehicle, deleteVehicle, addLocation, deleteLocation, markReservationPaid, updateCategoryPrice, deleteMessage, chatKnowledge,
   FREE_CANCEL_HOURS, WEEKEND_DISCOUNT
 };

@@ -150,7 +150,12 @@ window.VelloraI18n = (function () {
       pageTitle: 'Vellora Rent A Car | Premium Araç Kiralama',
       navFeatured: 'Öne Çıkanlar', navFleet: 'Filo', navEconomy: 'Ekonomik', navSuv: 'SUV',
       navElectric: 'Elektrikli', navLuxury: 'Lüks', navCampaigns: 'Kampanyalar',
-      navServices: 'Hizmetler', navBooking: 'Rezervasyon', navSupport: 'Destek', navFaq: 'SSS',
+      navServices: 'Hizmetler', navBooking: 'Rezervasyon', navBlog: 'Blog', navSupport: 'Destek', navFaq: 'SSS',
+      blogKicker: 'Vellora Magazin & Sürüş Kültürü', blogTitle: 'Blog & Yol Rehberi',
+      blogSub: 'Rota önerileri, elektrikli sürüş ipuçları ve güvenli araç kiralama rehberleri.',
+      blogTabTravel: 'Rota & Seyahat', blogTabEv: 'Elektrikli & Hibrit', blogTabGuide: 'Kiralama & Güvenlik',
+      blogReadBtn: 'Yazıyı Oku →', blogTipsHeading: 'Editörün Öne Çıkan İpuçları',
+      blogBookCta: '{name} Araçları İncele & Kirala', blogAuthor: 'Vellora Editör Ekibi',
       navSearchTitle: 'Araç ara', navAccountTitle: 'Rezervasyonumu sorgula',
       themeToLight: 'Açık temaya geç', themeToDark: 'Koyu temaya geç', langLabel: 'Dil seçimi',
       offlineText: 'Sunucuya ulaşılamıyor. Klasörde node server.js komutunu çalıştırıp http://localhost:3000 adresini açın.',
@@ -271,7 +276,15 @@ window.VelloraI18n = (function () {
       vellaOnline: 'Gemini AI çevrimiçi', vellaLocal: 'Yerleşik asistan modu', vellaRole: 'AI asistan',
       vellaPh: 'Bir şey sorun…', vellaGoBook: '{name} için rezervasyona git',
       vellaWelcome: 'Merhaba, ben Vella, Vellora\'nın yapay zeka asistanıyım. 7 farklı araç sınıfımız ve 15 modelimiz arasından size uygun aracı bulmak, fiyat ve rezervasyon konusunda yardımcı olmak için buradayım.',
-      vellaChips: ['6 kişiyiz, hangi araç uygun?', 'Hibrit veya elektrikli ne var?', 'İptal koşulları neler?', 'Hafta sonu indirimi nedir?'],
+      vellaChips: [
+        '6 kişiyiz, hangi araç uygun?',
+        '3 günlük SUV ne kadar tutar?',
+        'Ödeme ve kapıda POS var mı?',
+        'Ehliyet ve yaş sınırı nedir?',
+        'Elektrikli araç şarj ve menzil?',
+        'Elazığ ve Harput rotası için öneri?',
+        'İptal ve kasko koşulları neler?'
+      ],
       faqs: [
         ['Araç kiralamak için yaş sınırı ve ehliyet süresi şartı nedir?', 'Vellora filosundan araç kiralayabilmek için sürücünün en az 21 yaşında olması ve minimum 2 yıllık geçerli sürücü belgesine sahip olması gerekmektedir. Araç teslimi sırasında kimlik belgesi ve sürücü adına kayıtlı kredi kartı ibraz edilir.'],
         ['Hafta sonu %15 indirimi ve ücretsiz ek sürücü kampanyası nasıl uygulanır?', 'Herhangi bir kupon koduna gerek yoktur. Rezervasyon formunda alış gününü Cumartesi veya Pazar seçtiğinizde %15 hafta sonu indirimi otomatik düşülür. İlk kez kiralama yapan telefon numaralarında ise "Ek sürücü" seçeneği işaretlendiğinde ücret otomatik olarak 0 ₺ yansır.'],
@@ -286,7 +299,12 @@ window.VelloraI18n = (function () {
       pageTitle: 'Vellora Rent A Car | Premium Car Rental',
       navFeatured: 'Featured', navFleet: 'Fleet', navEconomy: 'Economy', navSuv: 'SUV',
       navElectric: 'Electric', navLuxury: 'Luxury', navCampaigns: 'Offers',
-      navServices: 'Extras', navBooking: 'Book Now', navSupport: 'Support', navFaq: 'FAQ',
+      navServices: 'Extras', navBooking: 'Book Now', navBlog: 'Blog', navSupport: 'Support', navFaq: 'FAQ',
+      blogKicker: 'Vellora Journal & Driving Culture', blogTitle: 'Blog & Road Guide',
+      blogSub: 'Scenic routes, EV charging insights, and expert car rental guides.',
+      blogTabTravel: 'Routes & Travel', blogTabEv: 'EV & Hybrid', blogTabGuide: 'Rental & Safety',
+      blogReadBtn: 'Read Article →', blogTipsHeading: 'Key Driving Takeaways',
+      blogBookCta: 'Explore & Rent {name}', blogAuthor: 'Vellora Editorial Desk',
       navSearchTitle: 'Search vehicles', navAccountTitle: 'Manage my booking',
       themeToLight: 'Switch to light mode', themeToDark: 'Switch to dark mode', langLabel: 'Language',
       offlineText: 'Cannot reach server. Run node server.js in the project folder and open http://localhost:3000.',
@@ -407,7 +425,14 @@ window.VelloraI18n = (function () {
       vellaOnline: 'Gemini AI online', vellaLocal: 'Built-in assistant mode', vellaRole: 'AI Concierge',
       vellaPh: 'Ask Vella anything…', vellaGoBook: 'Book {name}',
       vellaWelcome: 'Hello! I am Vella, Vellora\'s AI concierge. Ask me for vehicle recommendations across our 7 classes and 15 models, live pricing, accessories, or cancellation rules.',
-      vellaChips: ['Best car for 6 people?', 'Which EV or hybrid cars do you have?', 'Free cancellation policy?', 'How does the 15% weekend deal work?'],
+      vellaChips: [
+        'Best car for 6 people?',
+        'How much is a 3-day SUV rental?',
+        'How does payment / POS work?',
+        'Age & license requirements?',
+        'EV range & charging guide?',
+        'Free cancellation & insurance?'
+      ],
       faqs: [
         ['What are the minimum age and driver’s license requirements?', 'Drivers must be at least 21 years old and hold a valid driver’s license for a minimum of 2 years. A valid ID/passport and a credit card in the driver’s name are required at pickup.'],
         ['How do the 15% weekend discount and free additional driver work?', 'No promo code is needed. Selecting a Saturday or Sunday pickup automatically deducts 15%. First-time customers automatically receive the "Additional driver" option for 0 ₺ when entering their phone number.'],
@@ -422,7 +447,12 @@ window.VelloraI18n = (function () {
       pageTitle: 'Vellora Rent A Car | Premium Autovermietung',
       navFeatured: 'Highlights', navFleet: 'Flotte', navEconomy: 'Economy', navSuv: 'SUV',
       navElectric: 'Elektro', navLuxury: 'Luxus', navCampaigns: 'Angebote',
-      navServices: 'Extras', navBooking: 'Buchen', navSupport: 'Kontakt', navFaq: 'FAQ',
+      navServices: 'Extras', navBooking: 'Buchen', navBlog: 'Blog', navSupport: 'Kontakt', navFaq: 'FAQ',
+      blogKicker: 'Vellora Magazin & Fahrkultur', blogTitle: 'Blog & Reiseführer',
+      blogSub: 'Routentipps, Ratgeber für Elektroautos und sicheres Mieten.',
+      blogTabTravel: 'Routen & Reise', blogTabEv: 'Elektro & Hybrid', blogTabGuide: 'Miete & Sicherheit',
+      blogReadBtn: 'Beitrag lesen →', blogTipsHeading: 'Wichtige Praxistipps',
+      blogBookCta: '{name} entdecken & mieten', blogAuthor: 'Vellora Redaktion',
       navSearchTitle: 'Fahrzeug suchen', navAccountTitle: 'Buchung verwalten',
       themeToLight: 'Zum hellen Modus wechseln', themeToDark: 'Zum dunklen Modus wechseln', langLabel: 'Sprache',
       offlineText: 'Server nicht erreichbar. Bitte node server.js starten und http://localhost:3000 öffnen.',
@@ -543,7 +573,14 @@ window.VelloraI18n = (function () {
       vellaOnline: 'Gemini KI online', vellaLocal: 'Integrierter Assistent', vellaRole: 'KI-Assistent',
       vellaPh: 'Frage eingeben…', vellaGoBook: '{name} buchen',
       vellaWelcome: 'Hallo! Ich bin Vella, der KI-Assistent von Vellora. Fragen Sie mich nach dem passenden Fahrzeug aus 7 Klassen und 15 Modellen, Preisen oder Stornierungsregeln.',
-      vellaChips: ['Welches Auto für 6 Personen?', 'Welche Elektro- oder Hybridautos gibt es?', 'Stornierungsbedingungen?', 'Wie funktioniert der 15% Wochenendrabatt?'],
+      vellaChips: [
+        'Welches Auto für 6 Personen?',
+        'Was kostet ein SUV für 3 Tage?',
+        'Zahlung online oder per POS?',
+        'Mindestalter & Führerschein?',
+        'Reichweite & Laden bei Elektroautos?',
+        'Kostenlose Stornierung & Vollkasko?'
+      ],
       faqs: [
         ['Was sind Mindestalter und Führerscheinanforderungen?', 'Fahrer müssen mindestens 21 Jahre alt sein und seit mindestens 2 Jahren einen gültigen Führerschein besitzen. Bei Übergabe sind Ausweis und Kreditkarte vorzulegen.'],
         ['Wie funktionieren 15 % Wochenendrabatt und kostenloser Zusatzfahrer?', 'Kein Gutscheincode nötig: Bei Abholung am Samstag oder Sonntag werden automatisch 15 % abgezogen. Neukunden erhalten den Zusatzfahrer bei der ersten Buchung für 0 ₺.'],
@@ -724,6 +761,160 @@ window.VelloraI18n = (function () {
     });
   }
 
+  var BLOG_I18N = {
+    'blog-harput': {
+      en: {
+        catLabel: 'Routes & Travel', readTime: '4 min read', date: 'Nov 24, 2026',
+        title: 'Weekend Scenic Drive: From Elazığ Hub to Harput Castle & Lake Hazar',
+        excerpt: 'Pick up your SUV at Elazığ Airport or Fırat University and explore historic Harput streets followed by sunset views along Lake Hazar.',
+        tags: ['Elazığ & Harput', 'SUV Routes', 'Weekend'],
+        paras: [
+          'Starting at 10:00 AM from our Elazığ Airport or Fırat University delivery point, the 15-minute climb up to historic Harput rewards drivers with panoramic views over the Elazığ plain and millennia-old stone architecture.',
+          'After visiting Harput Castle and Ulu Mosque, head 30 km south along the smooth D885 highway toward Lake Hazar. High-clearance SUVs like the Range Rover Velar D200 and Volvo XC60 D4 make winding lakeside curves effortless while carrying family luggage with ease.'
+        ],
+        tips: ['Pick up on Saturday or Sunday for an automatic 15% weekend discount.', 'Add an aerodynamic roof box or bike carrier for lakeside camping.', 'Reserve in advance during spring and autumn weekends.']
+      },
+      de: {
+        catLabel: 'Routen & Reise', readTime: '4 Min. Lesezeit', date: '24. Nov. 2026',
+        title: 'Wochenendroute: Von Elazığ zur Burg Harput und zum Hazar-See',
+        excerpt: 'Starten Sie am Flughafen Elazığ oder an der Fırat-Universität zu einer Panoramafahrt über das historische Harput bis zum Sonnenuntergang am Hazar-See.',
+        tags: ['Elazığ & Harput', 'SUV-Routen', 'Wochenende'],
+        paras: [
+          'Nach der Fahrzeugübergabe um 10:00 Uhr führt eine kurze Panoramastraße hinauf ins historische Harput mit weitem Blick über die Ebene.',
+          'Anschließend erreichen Sie über gut ausgebaute Straßen in rund 30 Minuten den Hazar-See. Ein Premium SUV wie der Range Rover Velar oder Volvo XC60 bietet dabei souveränen Komfort und reichlich Gepäckraum.'
+        ],
+        tips: ['Samstags oder sonntags starten und automatisch 15 % Wochenendrabatt sichern.', 'Dachbox oder Fahrradträger für Ausflüge am See hinzubuchen.', 'Kostenloser Zusatzfahrer bei Ihrer ersten Buchung.']
+      }
+    },
+    'blog-ev': {
+      en: {
+        catLabel: 'EV & Hybrid', readTime: '5 min read', date: 'Nov 18, 2026',
+        title: 'Long-Distance EV Touring: Charging Guide for Togg T10X & Audi e-tron GT',
+        excerpt: 'Reach 80% battery in ~25 minutes at DC fast chargers, maximize range with regenerative braking, and plan effortless intercity EV trips.',
+        tags: ['Electric GT', 'DC Fast Charge', 'Zero Emissions'],
+        paras: [
+          'Modern electric grand tourers have transformed highway travel. Both the Togg T10X V2 Long Range and Audi e-tron GT come equipped with high-speed DC charging capability and a dedicated Type-2 cable kit in the trunk.',
+          'Keeping battery state-of-charge between 20% and 80% on highway stops delivers peak charging speeds, letting you top up during a quick coffee break while enjoying a whisper-quiet cabin.'
+        ],
+        tips: ['Every Vellora EV includes a fast-charging cable kit free of charge.', 'Use Eco/Comfort mode on highways to extend real-world range by up to 12%.', 'Pre-condition cabin temperature before unplugging in cold weather.']
+      },
+      de: {
+        catLabel: 'Elektro & Hybrid', readTime: '5 Min. Lesezeit', date: '18. Nov. 2026',
+        title: 'Langstrecke im Elektroauto: Ladeguide für Togg T10X & Audi e-tron GT',
+        excerpt: 'In rund 25 Minuten auf 80 % am DC-Schnelllader, effiziente Rekuperation und entspannte Routenplanung ohne Emissionen.',
+        tags: ['Elektro GT', 'DC-Schnellladen', 'Null Emissionen'],
+        paras: [
+          'Mit dem Togg T10X V2 und dem Audi e-tron GT wird elektrisches Reisen auf der Langstrecke zum flüsterleisen Erlebnis. Ein Schnellladekabel-Set liegt bei jeder Miete im Kofferraum bereit.',
+          'Im optimalen Ladefenster zwischen 20 % und 80 % genügen kurze Kaffeepausen an DC-Stationen für hunderte weitere Kilometer.'
+        ],
+        tips: ['Schnellladekabel-Kit ist bei allen Elektro-Modellen inklusive.', 'Sanfte Rekuperation auf Gefällstrecken erhöht die Reichweite spürbar.', 'Ideal für 7+ Tage flexible Langzeitpakete.']
+      }
+    },
+    'blog-insurance': {
+      en: {
+        catLabel: 'Rental & Safety', readTime: '3 min read', date: 'Nov 12, 2026',
+        title: 'Understanding Rental Coverage, Zero-Deductible Protection & Handover Checks',
+        excerpt: 'The difference between standard insurance and full glass/tire coverage, quick handover tips, and how 24/7 roadside support works.',
+        tags: ['Full Coverage', '24/7 Assistance', 'Peace of Mind'],
+        paras: [
+          'Every daily rate at Vellora already includes standard comprehensive insurance and nationwide 24/7 roadside assistance—so there are never hidden mandatory fees at the counter.',
+          'For complete peace of mind against stone chips on windshields, headlights, mirrors, or tires, adding our Zero-Deductible Full Coverage package shields you from unexpected minor repair costs.'
+        ],
+        tips: ['Bring your valid ID and a credit card in the driver’s name (min. age 21, 2+ years license).', 'Save 0850 000 00 00 for instant 24/7 roadside support anywhere in Turkey.', 'Free cancellation applies up to 24 hours before pickup.']
+      },
+      de: {
+        catLabel: 'Miete & Sicherheit', readTime: '3 Min. Lesezeit', date: '12. Nov. 2026',
+        title: 'Vollkasko, Null-Selbstbeteiligung und Tipps zur Fahrzeugübergabe',
+        excerpt: 'Unterschiede zwischen Basisschutz und Glas-/Reifenschutz sowie alles Wichtige zur schnellen Übergabe um 10:00 Uhr.',
+        tags: ['Vollkasko', '24/7 Pannenhilfe', 'Sicherheit'],
+        paras: [
+          'Bei Vellora sind Basiskasko und landesweite 24/7-Pannenhilfe bereits in jedem Tagespreis enthalten – ohne versteckte Schaltergebühren.',
+          'Wer zusätzlich Glas-, Scheinwerfer-, Spiegel- und Reifenschäden komplett absichern möchte, wählt einfach unser Vollkasko-Paket ohne Selbstbeteiligung.'
+        ],
+        tips: ['Ausweis, Führerschein (mind. 2 Jahre) und Kreditkarte bereithalten.', 'Kostenlose Stornierung bis 24 Stunden vor Abholung möglich.', 'Notrufnummer 0850 000 00 00 ist rund um die Uhr erreichbar.']
+      }
+    },
+    'blog-winter': {
+      en: {
+        catLabel: 'Rental & Safety', readTime: '4 min read', date: 'Nov 05, 2026',
+        title: 'Winter & Mountain Driving Guide: Choosing the Right SUV & Snow Gear',
+        excerpt: 'Safe following distances on cold asphalt, tire readiness, and pairing Volvo XC60 or Velar with ski racks and snow chains.',
+        tags: ['Winter Routes', 'Ski & Snow Chains', 'Volvo XC60'],
+        paras: [
+          'Heading to winter resorts like Hazarbaba, Erciyes, or Uludağ calls for confident traction, heated cabin comfort, and smart cargo organization.',
+          'Pairing our Premium SUV fleet with the Ski Rack & Snow Chain Kit keeps wet skis outside the cabin while ensuring extra grip on steep alpine passes.'
+        ],
+        tips: ['Select the Ski Carrier & Snow Chain Kit in the Extras section.', 'Avoid abrupt braking on icy morning roads and double your following distance.', 'Keep our 12V charger & 5G Wi-Fi kit handy for mountain navigation.']
+      },
+      de: {
+        catLabel: 'Miete & Sicherheit', readTime: '4 Min. Lesezeit', date: '05. Nov. 2026',
+        title: 'Sicher durch den Winter: SUV-Auswahl & Winterausrüstung in den Bergen',
+        excerpt: 'Worauf es bei Kälte und Schnee ankommt und wie Skiträger samt Schneeketten Ihren Winterurlaub entspannter machen.',
+        tags: ['Winterfahrt', 'Ski & Schneeketten', 'Volvo XC60'],
+        paras: [
+          'Für Winterreisen in Skigebiete bieten unsere Premium-SUVs hohe Bodenfreiheit, starke Traktion und viel Platz für Wintergepäck.',
+          'Mit dem optionalen Skiträger- & Schneeketten-Set bleiben Skier sicher auf dem Dach verstaut und der Innenraum trocken.'
+        ],
+        tips: ['Skiträger & Schneeketten direkt online zur Buchung hinzufügen.', 'Bei Frost den Sicherheitsabstand verdoppeln und sanft lenken.', '24/7-Pannenhilfe ist auch auf Gebirgsrouten inklusive.']
+      }
+    },
+    'blog-hybrid': {
+      en: {
+        catLabel: 'EV & Hybrid', readTime: '3 min read', date: 'Oct 29, 2026',
+        title: 'Smart Urban Fuel Economy: Why Self-Charging Hybrids Excel in City Traffic',
+        excerpt: 'Save up to 40% on urban fuel costs with Toyota Corolla Hybrid & C-HR Hybrid—no charging cables required.',
+        tags: ['Hybrid Comfort', 'Fuel Economy', 'Urban Drive'],
+        paras: [
+          'Stop-and-go city traffic is where self-charging hybrid powertrains shine brightest. Braking energy is automatically captured and reused for silent electric launches at traffic lights.',
+          'Models like the Toyota Corolla Hybrid and C-HR Hybrid combine automatic transmission ease with remarkably low fuel bills on both daily commutes and intercity business trips.'
+        ],
+        tips: ['No plug-in charging needed—refuel at any petrol station.', 'Automatic transmission comes standard on all Hybrid Comfort models.', 'Combine with Saturday/Sunday pickup for 15% off daily rates.']
+      },
+      de: {
+        catLabel: 'Elektro & Hybrid', readTime: '3 Min. Lesezeit', date: '29. Okt. 2026',
+        title: 'Sparsam in der Stadt: Warum selbstladende Hybride im Alltag überzeugen',
+        excerpt: 'Bis zu 40 % weniger Verbrauch im Stadtverkehr mit Toyota Corolla Hybrid & C-HR Hybrid – ganz ohne Ladekabel.',
+        tags: ['Hybrid Komfort', 'Sparsam', 'Stadtverkehr'],
+        paras: [
+          'Im dichten Stadtverkehr nutzt der Hybridantrieb jede Bremsphase zur Energierückgewinnung und rollt beim Anfahren nahezu lautlos elektrisch an.',
+          'Sowohl der Toyota Corolla Hybrid als auch der C-HR Hybrid bieten serienmäßig Automatikgetriebe und hohe Reichweite ohne Ladepausen.'
+        ],
+        tips: ['Kein externes Aufladen erforderlich – normales Tanken genügt.', 'Serienmäßig mit komfortabler Automatik ausgestattet.', 'Perfekt für Geschäfts- und Städtereisen.']
+      }
+    },
+    'blog-family': {
+      en: {
+        catLabel: 'Routes & Travel', readTime: '4 min read', date: 'Oct 20, 2026',
+        title: 'Traveling Together: 8-Seater VIP Van Comfort for Families & Groups',
+        excerpt: 'Skip splitting into two cars—enjoy 8 executive seats, 5 large suitcases, and ISOFIX child seat support in a single VIP cabin.',
+        tags: ['8-Seater VIP', 'Family Travel', 'V-Class & Multivan'],
+        paras: [
+          'Traveling with extended family or a group of friends is far more enjoyable—and economical on fuel and tolls—when everyone shares one spacious lounge cabin.',
+          'Our Mercedes-Benz V-Class 250d and Volkswagen Multivan 2.0 TDI seat up to 8 passengers comfortably while accommodating 5 large suitcases plus optional ISOFIX child seats or roof boxes.'
+        ],
+        tips: ['First-time Vellora renters get an additional driver for 0 ₺.', 'Add sanitized i-Size ISOFIX child seats for young passengers.', 'Pre-loaded HGS highway pass makes toll crossings seamless.']
+      },
+      de: {
+        catLabel: 'Routen & Reise', readTime: '4 Min. Lesezeit', date: '20. Okt. 2026',
+        title: 'Gemeinsam reisen: 8-Sitzer VIP-Van-Komfort für Familien & Gruppen',
+        excerpt: 'Statt zwei Autos zu mieten: 8 Komfortsitze, 5 große Koffer und ISOFIX-Option in der Mercedes V-Klasse oder im VW Multivan.',
+        tags: ['8-Sitzer VIP', 'Familienreise', 'V-Klasse & Multivan'],
+        paras: [
+          'Gruppen- und Familienreisen sind entspannter und günstiger bei Kraftstoff sowie Maut, wenn alle gemeinsam in einem großzügigen VIP-Van reisen.',
+          'Die Mercedes-Benz V-Klasse 250d und der VW Multivan bieten Platz für 8 Personen, 5 große Koffer und lassen sich ideal mit Dachbox oder Kindersitzen kombinieren.'
+        ],
+        tips: ['Zusatzfahrer bei Erstbuchung kostenlos aktivieren.', 'Hygienisch gereinigte ISOFIX-Kindersitze direkt zubuchen.', 'HGS-Mautpaket für unterbrechungsfreie Autobahnfahrten nutzen.']
+      }
+    }
+  };
+
+  function blogPost(p) {
+    if (currentLang === 'tr') return p;
+    var tr = BLOG_I18N[p.id] && BLOG_I18N[p.id][currentLang];
+    if (!tr) return p;
+    return Object.assign({}, p, tr);
+  }
+
   function service(s) {
     if (currentLang === 'tr') return s;
     var tr = SERVICE_I18N[s.key] && SERVICE_I18N[s.key][currentLang];
@@ -749,6 +940,7 @@ window.VelloraI18n = (function () {
     setText('#nav-campaigns', t('navCampaigns'));
     setText('#nav-services', t('navServices'));
     setText('#nav-booking', t('navBooking'));
+    setText('#nav-blog', t('navBlog'));
     setText('#nav-support', t('navSupport'));
     setText('#nav-faq', t('navFaq'));
 
@@ -928,6 +1120,10 @@ window.VelloraI18n = (function () {
 
     setText('#rezervasyonlarim .section-title', t('myBookingsTitle'));
 
+    setText('#blog-kicker', t('blogKicker'));
+    setText('#blog .section-title', t('blogTitle'));
+    setText('#blog .section-sub', t('blogSub'));
+
     setText('#iletisim .section-title', t('supportTitle'));
     setText('#iletisim .section-sub', t('supportSub'));
     setText('label[for="s-name"]', t('lblSName'));
@@ -1069,6 +1265,7 @@ window.VelloraI18n = (function () {
     locName: locName,
     campaign: campaign,
     service: service,
+    blogPost: blogPost,
     applyStaticDOM: applyStaticDOM
   };
 })();

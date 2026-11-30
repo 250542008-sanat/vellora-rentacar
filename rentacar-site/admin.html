@@ -84,11 +84,11 @@
     .img-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 4px; }
     .img-upload-row label { flex: 1; min-width: 220px; }
     .img-preview { width: 144px; height: 90px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line); background: #0a0c10; }
-    html[data-theme="light"] .img-preview { background: #e6ecf4; }
     .img-preview[hidden] { display: none; }
     .veh-cell { display: flex; align-items: center; gap: 11px; }
-    .veh-thumb { width: 58px; height: 38px; border-radius: 8px; object-fit: cover; object-position: center 64%; background: #07080a; border: 1px solid var(--line); flex-shrink: 0; }
-    html[data-theme="light"] .veh-thumb { background: #e6ecf4; }
+    .veh-thumb { width: 58px; height: 38px; border-radius: 8px; object-fit: cover; object-position: center 64%; background: #07080a; border: 1px solid rgba(15, 23, 42, .28); flex-shrink: 0; }
+    .inline-check { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: 13px !important; color: var(--text) !important; cursor: pointer; padding-top: 6px; }
+    .inline-check input { width: 17px; height: 17px; padding: 0; accent-color: var(--accent); }
 
     .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
     .table-wrap { overflow-x: auto; }
@@ -173,6 +173,7 @@
       </div>
       <div class="adm-actions">
         <button id="adm-theme-btn" class="adm-btn" type="button" title="Açık / Koyu tema değiştir">☀ / ☾ Tema</button>
+        <button id="toggle-add-loc" class="adm-btn" type="button">+ Teslim Noktası Ekle</button>
         <button id="toggle-add" class="adm-btn primary" type="button">+ Yeni Araç Ekle</button>
         <button id="refresh-btn" class="adm-btn" type="button">↻ Yenile</button>
         <a class="adm-btn site-link" href="/">Siteye Dön</a>
@@ -181,6 +182,15 @@
     </header>
 
     <div id="msg" class="adm-msg" role="status" hidden></div>
+
+    <form id="add-loc-form" class="add-box" hidden>
+      <div class="add-grid">
+        <label>Teslim Noktası Adı<input id="loc-name" type="text" placeholder="Örn. Malatya Erhaç Havalimanı / Elazığ Merkez Ofis" maxlength="60" required></label>
+        <label>Şehir<input id="loc-city" type="text" placeholder="Örn. Elazığ / Malatya" maxlength="40" required></label>
+        <label class="inline-check"><input id="loc-seed" type="checkbox" checked> Başlangıç filosu ata (7 sınıftan 1'er aktif araç otomatik eklensin)</label>
+        <div><button id="add-loc-submit" class="adm-btn primary" type="submit">Teslim Noktasını Kaydet</button></div>
+      </div>
+    </form>
 
     <form id="add-form" class="add-box" hidden>
       <div class="mode-switch">
@@ -211,6 +221,7 @@
       <div class="adm-tabs" role="tablist">
         <button class="adm-tab active" type="button" data-tab="reservations">Rezervasyonlar <span id="cnt-res" class="adm-tab-cnt">0</span></button>
         <button class="adm-tab" type="button" data-tab="vehicles">Filo &amp; Araçlar <span id="cnt-veh" class="adm-tab-cnt">0</span></button>
+        <button class="adm-tab" type="button" data-tab="locations">Teslim Noktaları <span id="cnt-loc" class="adm-tab-cnt">0</span></button>
         <button class="adm-tab" type="button" data-tab="pricing">Fiyat Yönetimi <span id="cnt-cat" class="adm-tab-cnt">0</span></button>
         <button class="adm-tab" type="button" data-tab="customers">Müşteriler <span id="cnt-cus" class="adm-tab-cnt">0</span></button>
         <button class="adm-tab" type="button" data-tab="messages">Destek &amp; Vella <span id="cnt-msg" class="adm-tab-cnt">0</span></button>
@@ -237,24 +248,11 @@
       var $ = function (id) { return document.getElementById(id); };
       var fmt = function (n) { return Number(n || 0).toLocaleString('tr-TR') + ' ₺'; };
 
-      function carImgSrc(src) {
-        if (!src) return '';
-        var isLight = document.documentElement.getAttribute('data-theme') === 'light';
-        if (!isLight || src.indexOf('custom-') > -1 || src.indexOf('data:') === 0 || src.indexOf('images/light/') === 0) return src;
-        if (src.indexOf('images/') === 0) return 'images/light/' + src.slice(7).replace(/\.(png|webp|jpeg)$/i, '.jpg');
-        return src;
-      }
-
       function makeThumb(rawSrc, alt) {
         var img = el('img', 'veh-thumb');
-        img.src = carImgSrc(rawSrc);
+        img.src = rawSrc || '';
         img.alt = alt || '';
-        img.setAttribute('data-car-src', rawSrc || '');
         img.loading = 'lazy';
-        img.addEventListener('error', function onErr() {
-          img.removeEventListener('error', onErr);
-          if (rawSrc && img.getAttribute('src') !== rawSrc) img.src = rawSrc;
-        });
         return img;
       }
 
@@ -262,10 +260,6 @@
         var cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', cur);
         try { localStorage.setItem('vellora_theme', cur); } catch (e) {}
-        Array.from(document.querySelectorAll('img[data-car-src]')).forEach(function (img) {
-          var raw = img.getAttribute('data-car-src');
-          if (raw) img.src = carImgSrc(raw);
-        });
       }
       $('login-theme-btn').addEventListener('click', toggleAdminTheme);
       $('adm-theme-btn').addEventListener('click', toggleAdminTheme);
@@ -393,6 +387,7 @@
 
         $('cnt-res').textContent = data ? data.reservations.length : 0;
         $('cnt-veh').textContent = data ? data.vehicles.length : 0;
+        $('cnt-loc').textContent = data ? data.locations.length : 0;
         $('cnt-cat').textContent = data ? data.categories.length : 0;
         $('cnt-cus').textContent = data ? (data.customers || []).length : 0;
         $('cnt-msg').textContent = data ? data.messages.length : 0;
@@ -589,6 +584,48 @@
               return tr;
             })
           ));
+        } else if (activeTab === 'locations') {
+          var llist = (data.locations || []).filter(function (l) {
+            return !q || (l.name + ' ' + l.city).toLocaleLowerCase('tr').indexOf(q) > -1;
+          });
+          out.appendChild(makeTable(
+            ['ID', 'Teslim Noktası Adı', 'Şehir', 'Aktif / Toplam Araç', 'Aktif Rezervasyon', 'İşlemler'],
+            llist.map(function (l) {
+              var tr = el('tr');
+              tr.appendChild(el('td', 'mono', '#' + l.id));
+              tr.appendChild(el('td', null, l.name));
+              var cityTd = el('td');
+              cityTd.appendChild(el('span', 'badge ' + (l.city === 'Elazığ' ? 'b-ok' : 'b-info'), l.city));
+              tr.appendChild(cityTd);
+              tr.appendChild(el('td', 'mono', (l.active_vehicles != null ? l.active_vehicles : 0) + ' / ' + (l.vehicle_count != null ? l.vehicle_count : 0) + ' araç'));
+              tr.appendChild(el('td', 'mono', String(l.active_reservations || 0)));
+              var actTd = el('td');
+              var acts = el('div', 'row-acts');
+              var addHereBtn = el('button', 'act ok', '+ Bu Noktaya Araç Ekle');
+              addHereBtn.type = 'button';
+              addHereBtn.addEventListener('click', function () {
+                $('add-loc-form').hidden = true;
+                $('add-form').hidden = false;
+                $('add-loc').value = String(l.id);
+                $('add-plate').focus();
+              });
+              acts.appendChild(addHereBtn);
+
+              var delLocBtn = el('button', 'act danger', 'Sil');
+              delLocBtn.type = 'button';
+              delLocBtn.addEventListener('click', function () {
+                if (!window.confirm('"' + l.name + '" teslim noktasını ve bu noktadaki rezervasyonsuz araçları silmek istiyor musunuz?')) return;
+                delLocBtn.disabled = true;
+                req('POST', '/api/admin/locations/' + l.id + '/delete', {})
+                  .then(function () { showMsg('"' + l.name + '" teslim noktası silindi.', true); load(); })
+                  .catch(function (e) { delLocBtn.disabled = false; handleErr(e); });
+              });
+              acts.appendChild(delLocBtn);
+              actTd.appendChild(acts);
+              tr.appendChild(actTd);
+              return tr;
+            })
+          ));
         } else if (activeTab === 'pricing') {
           var clist = data.categories.filter(function (c) {
             return !q || (c.name + ' ' + c.slug + ' ' + c.fuel).toLocaleLowerCase('tr').indexOf(q) > -1;
@@ -735,7 +772,37 @@
       });
       $('mode-existing').addEventListener('click', function () { setAddMode(false); });
       $('mode-new').addEventListener('click', function () { setAddMode(true); });
+      $('toggle-add-loc').addEventListener('click', function () {
+        $('add-form').hidden = true;
+        $('add-loc-form').hidden = !$('add-loc-form').hidden;
+        if (!$('add-loc-form').hidden) {
+          activeTab = 'locations';
+          Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'locations'); });
+          syncStatusFilterOptions();
+          renderContent();
+          $('loc-name').focus();
+        }
+      });
+      $('add-loc-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = $('add-loc-submit'); btn.disabled = true;
+        req('POST', '/api/admin/locations', {
+          name: $('loc-name').value.trim(),
+          city: $('loc-city').value.trim(),
+          seed_fleet: $('loc-seed').checked
+        }).then(function (res) {
+          showMsg('"' + res.name + '" (' + res.city + ') teslim noktası eklendi' + (res.seeded_vehicles ? ' ve ' + res.seeded_vehicles + ' başlangıç aracı tanımlandı.' : '.'), true);
+          $('loc-name').value = '';
+          $('loc-city').value = '';
+          $('loc-seed').checked = true;
+          $('add-loc-form').hidden = true;
+          activeTab = 'locations';
+          Array.from(document.querySelectorAll('.adm-tab[data-tab]')).forEach(function (x) { x.classList.toggle('active', x.dataset.tab === 'locations'); });
+          load();
+        }).catch(handleErr).then(function () { btn.disabled = false; });
+      });
       $('toggle-add').addEventListener('click', function () {
+        $('add-loc-form').hidden = true;
         $('add-form').hidden = !$('add-form').hidden;
         if (!$('add-form').hidden) $('add-plate').focus();
       });

@@ -15,16 +15,16 @@
 }
 
 html[data-theme="light"] {
-    --bg: #e6ecf4;
-    --bg-2: #dbe3ee;
-    --card: #f2f6fb;
-    --surface-2: #ffffff;
-    --line: rgba(15, 23, 42, 0.11);
-    --text: #0f172a;
-    --muted: #475569;
-    --accent: #0d9488;
-    --accent-2: #0284c7;
-    --danger: #dc2626;
+    --bg: #bccad8;
+    --bg-2: #aebfd1;
+    --card: #ced9e6;
+    --surface-2: #dce5f0;
+    --line: rgba(15, 23, 42, 0.15);
+    --text: #0b1320;
+    --muted: #334155;
+    --accent: #0f766e;
+    --accent-2: #0369a1;
+    --danger: #b91c1c;
 }
 
 * {
@@ -217,8 +217,8 @@ nav.scrolled {
 }
 
 .navlink {
-    margin-inline: clamp(3px, 0.48vw, 7.5px);
-    font-size: 12.5px;
+    margin-inline: clamp(2.5px, 0.4vw, 6.5px);
+    font-size: 12.2px;
     color: #d3d3d3;
     position: relative;
     padding: 4px 0;
@@ -724,35 +724,19 @@ nav.scrolled {
 .promo3 { background-image: url("../images/app.png"); background-position: center; }
 .promo4 { background-image: url("../images/hero-sedan.png"); background-position: 30% 85%; }
 
-/* Açık temada 4'lü vitrin kartları da siyah kutu yerine kendi açık stüdyo görsellerini kullanır */
+/* Açık temada 4'lü vitrin kartları orijinal sinematik stüdyo görsellerini korur, platin çerçeveyle bütünleşir */
 html[data-theme="light"] .promo {
-    background-color: #e6ecf4;
-    color: #0f172a;
-    border-color: rgba(15, 23, 42, 0.11);
-    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.07);
-}
-
-html[data-theme="light"] .promo::after {
-    background: linear-gradient(180deg, rgba(236, 241, 248, 0.94) 0%, rgba(236, 241, 248, 0.55) 34%, rgba(236, 241, 248, 0) 58%);
-}
-
-html[data-theme="light"] .promo .mp-default-text > span {
-    color: #334155;
+    border-color: rgba(15, 23, 42, 0.28);
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.18);
 }
 
 html[data-theme="light"] .promo .mainpagelink a {
-    color: #0284c7;
-    font-weight: 600;
+    color: #38bdf8;
 }
 
 html[data-theme="light"] .promo .mainpagelink a:hover {
-    color: #0d9488;
+    color: #2dd4bf;
 }
-
-html[data-theme="light"] .promo1 { background-image: url("../images/light/economy.jpg"); background-position: center bottom; }
-html[data-theme="light"] .promo2 { background-image: url("../images/light/luxury.jpg"); background-position: center bottom; }
-html[data-theme="light"] .promo3 { background-image: url("../images/light/app.jpg"); background-position: center bottom; }
-html[data-theme="light"] .promo4 { background-image: url("../images/light/hero-sedan.jpg"); background-position: center bottom; }
 
 /* ===== Özellikler ===== */
 

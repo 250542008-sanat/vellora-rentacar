@@ -161,6 +161,15 @@ test('yönetim özeti araç, müşteri, fiyat güncelleme ve yeni araç eklemeyi
 
   const msgId = o.messages[0].id;
   assert.deepStrictEqual(store.deleteMessage(msgId), { ok: true });
+
+  // Yeni teslim noktası ekleme (başlangıç filosu ile) ve silme
+  const newLoc = store.addLocation({ name: 'Malatya Erhaç Havalimanı', city: 'Malatya', seed_fleet: true });
+  assert.strictEqual(newLoc.ok, true);
+  assert.strictEqual(newLoc.seeded_vehicles, 7);
+  assert.throws(() => store.addLocation({ name: 'malatya erhaç havalimanı', city: 'Malatya' }), /zaten kayıtlı/);
+  const avLoc = store.availability({ location: newLoc.id, pickup: iso(base), dropoff: iso(add(base, 2)) });
+  assert.strictEqual(avLoc.categories.filter((c) => c.available >= 1).length, 7);
+  assert.strictEqual(store.deleteLocation(newLoc.id).ok, true);
 });
 
 test('SQL enjeksiyonu denemesi zararsız', () => {
