@@ -788,8 +788,8 @@
       const applyContent = () => {
         $('#feat-img').src = m.image;
         $('#feat-img').alt = m.name;
-        $('#feat-badge').textContent = 'Öne Çıkan · ' + c.name;
-        $('#feat-counter').textContent = (featIdx + 1) + ' / ' + picks.length;
+        $('#feat-badge').textContent = c.name;
+        $('#feat-counter').textContent = '0' + (featIdx + 1) + ' / 0' + picks.length;
         $('#feat-cat').textContent = c.name + ' Sınıfı · ' + m.color;
         const plateSlot = $('#feat-plate');
         plateSlot.innerHTML = '';
