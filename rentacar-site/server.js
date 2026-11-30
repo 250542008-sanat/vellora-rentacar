@@ -195,14 +195,14 @@ async function handleApi(req, res, url) {
       const token = crypto.randomBytes(32).toString('hex');
       sessions.set(token, { user: ADMIN_USER, exp: Date.now() + SESSION_TTL });
       return sendJson(res, 200, { ok: true, user: ADMIN_USER }, {
-        'Set-Cookie': `vellora_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(SESSION_TTL / 1000)}`
+        'Set-Cookie': `vellora_admin=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(SESSION_TTL / 1000)}`
       });
     }
     if (m === 'POST' && p === '/api/admin/logout') {
       const a = currentAdmin(req);
       if (a) sessions.delete(a.token);
       return sendJson(res, 200, { ok: true }, {
-        'Set-Cookie': 'vellora_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
+        'Set-Cookie': 'vellora_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
       });
     }
 
@@ -215,11 +215,17 @@ async function handleApi(req, res, url) {
     if (m === 'POST' && (mm = p.match(/^\/api\/admin\/vehicles\/(\d+)\/status$/))) {
       return sendJson(res, 200, store.setVehicleStatus(mm[1], (await readJson(req)).status));
     }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/vehicles\/(\d+)\/delete$/))) {
+      return sendJson(res, 200, store.deleteVehicle(mm[1]));
+    }
     if (m === 'POST' && (mm = p.match(/^\/api\/admin\/categories\/(\d+)\/price$/))) {
       return sendJson(res, 200, store.updateCategoryPrice(mm[1], (await readJson(req)).daily_price));
     }
     if (m === 'POST' && (mm = p.match(/^\/api\/admin\/messages\/(\d+)\/delete$/))) {
       return sendJson(res, 200, store.deleteMessage(mm[1]));
+    }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/reservations\/([A-Za-z0-9-]+)\/pay$/))) {
+      return sendJson(res, 200, store.markReservationPaid(mm[1]));
     }
     if (m === 'POST' && (mm = p.match(/^\/api\/admin\/reservations\/([A-Za-z0-9-]+)\/cancel$/))) {
       return sendJson(res, 200, store.cancel({ code: mm[1] }, true));

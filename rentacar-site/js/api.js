@@ -38,7 +38,7 @@ window.Vellora = (function () {
     model: function (id) { return V.models.filter(function (m) { return m.id === Number(id); })[0] || null; },
     modelsOf: function (slug) { return V.models.filter(function (m) { return m.category === slug; }); },
     catByName: function (name) {
-      return V.categories.filter(function (c) { return c.name.toLowerCase() === String(name).toLowerCase(); })[0] || null;
+      return V.categories.filter(function (c) { return c.name.toLocaleLowerCase('tr') === String(name).toLocaleLowerCase('tr'); })[0] || null;
     },
     fmtDate: function (iso) {
       var p = String(iso).split('-');
