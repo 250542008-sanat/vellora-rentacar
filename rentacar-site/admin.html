@@ -7,6 +7,7 @@
   <title>Vellora Yönetim Paneli</title>
   <link rel="stylesheet" href="css/index.css">
   <link rel="stylesheet" href="css/app.css">
+  <script>try{var _t=localStorage.getItem('vellora_theme');if(_t==='light'||_t==='dark')document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script>
   <style>
     body { background: var(--bg); color: var(--text); padding: 24px 20px 70px; }
     .adm { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
@@ -358,7 +359,7 @@
             return !q || hay.indexOf(q) > -1;
           });
           out.appendChild(makeTable(
-            ['Kod', 'Durum', 'Müşteri', 'Araç', 'Plaka', 'Nokta', 'Tarih', 'Toplam', 'İşlem'],
+            ['Kod', 'Durum', 'Müşteri', 'Araç', 'Plaka', 'Nokta', 'Tarih', 'Ödeme', 'Toplam', 'İşlem'],
             list.map(function (r) {
               var tr = el('tr');
               tr.appendChild(el('td', 'mono', r.code));
@@ -376,6 +377,12 @@
               var dt = el('td', null, r.pickup + ' → ' + r.dropoff);
               dt.appendChild(el('span', 'muted', r.days + ' gün'));
               tr.appendChild(dt);
+              var payTd = el('td');
+              var payLabel = r.payment_method === 'pay_at_pickup'
+                ? 'Teslimatta POS'
+                : ('Online Kart' + (r.card_last4 ? ' (•••• ' + r.card_last4 + ')' : ''));
+              payTd.appendChild(el('span', 'badge ' + (r.payment_method === 'pay_at_pickup' ? 'b-info' : 'b-ok'), payLabel));
+              tr.appendChild(payTd);
               tr.appendChild(el('td', 'mono', fmt(r.total)));
               var actTd = el('td');
               if (r.status === 'active') {

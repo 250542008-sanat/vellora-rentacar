@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS reservations (
   id               INTEGER PRIMARY KEY,
   code             TEXT NOT NULL UNIQUE,
   customer_id      INTEGER NOT NULL REFERENCES customers(id),
+  customer_name    TEXT,
   vehicle_id       INTEGER NOT NULL REFERENCES vehicles(id),
   pickup_date      TEXT NOT NULL,
   dropoff_date     TEXT NOT NULL,
@@ -86,6 +87,9 @@ CREATE TABLE IF NOT EXISTS reservations (
   discount         INTEGER NOT NULL,
   total            INTEGER NOT NULL,
   delivery_address TEXT,
+  payment_method   TEXT NOT NULL DEFAULT 'online_card',
+  payment_status   TEXT NOT NULL DEFAULT 'paid',
+  card_last4       TEXT,
   status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
   cancelled_at     TEXT,
@@ -205,6 +209,18 @@ function seed() {
 }
 
 seed();
+
+/* Mevcut veritabanına rezervasyon anlık müşteri adı + ödeme sütunlarını güvenle ekle */
+(function ensureReservationColumns() {
+  const cols = new Set(db.prepare("PRAGMA table_info('reservations')").all().map((c) => c.name));
+  if (!cols.has('customer_name')) db.exec('ALTER TABLE reservations ADD COLUMN customer_name TEXT');
+  if (!cols.has('payment_method')) db.exec("ALTER TABLE reservations ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'online_card'");
+  if (!cols.has('payment_status')) db.exec("ALTER TABLE reservations ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'paid'");
+  if (!cols.has('card_last4')) db.exec('ALTER TABLE reservations ADD COLUMN card_last4 TEXT');
+  db.exec(`UPDATE reservations
+           SET customer_name = (SELECT full_name FROM customers WHERE customers.id = reservations.customer_id)
+           WHERE customer_name IS NULL OR TRIM(customer_name) = ''`);
+})();
 
 /* Mevcut veritabanına Elazığ teslim noktalarını (filosuyla birlikte) ve yeni araç aksesuarlarını güvenle ekle */
 (function ensureLocationsAndAccessories() {

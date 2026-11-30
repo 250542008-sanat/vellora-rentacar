@@ -189,7 +189,8 @@ function cancelDeadline(pickup) {
 }
 
 const RES_SELECT = `
-  SELECT r.*, c.full_name, c.phone, v.plate, v.year, v.id AS vehicle_no, m.name AS model, m.color, m.image AS model_image,
+  SELECT r.*, COALESCE(NULLIF(r.customer_name, ''), c.full_name) AS full_name, c.phone,
+         v.plate, v.year, v.id AS vehicle_no, m.name AS model, m.color, m.image AS model_image,
          l.name AS location, l.city, cat.name AS category, cat.slug, cat.image
   FROM reservations r
   JOIN customers c ON c.id = r.customer_id
@@ -199,7 +200,7 @@ const RES_SELECT = `
   JOIN categories cat ON cat.id = m.category_id`;
 
 function view(row, admin) {
-  const extras = db.prepare(`SELECT e.name, re.price FROM reservation_extras re JOIN extras e ON e.id = re.extra_id WHERE re.reservation_id = ?`).all(row.id);
+  const extras = db.prepare(`SELECT e.key, e.name, re.price FROM reservation_extras re JOIN extras e ON e.id = re.extra_id WHERE re.reservation_id = ?`).all(row.id);
   const deadline = cancelDeadline(row.pickup_date);
   const out = {
     code: row.code, status: row.status, category: row.category, slug: row.slug, image: imgPath(row.model_image, imgPath(row.image, 'images/hero-sedan.png')),
@@ -207,12 +208,52 @@ function view(row, admin) {
     location: row.location, city: row.city, pickup: row.pickup_date, dropoff: row.dropoff_date,
     days: row.days, daily_rate: row.daily_rate, extras, extras_total: row.extras_total,
     discount: row.discount, total: row.total, delivery_address: row.delivery_address,
-    customer: row.full_name, created_at: row.created_at,
+    customer: row.full_name,
+    payment_method: row.payment_method || 'online_card',
+    payment_status: row.payment_status || 'paid',
+    card_last4: row.card_last4 || null,
+    created_at: row.created_at,
     cancellable: row.status === 'active' && Date.now() <= deadline.getTime(),
     cancel_deadline: deadline.toISOString()
   };
   if (admin) { out.phone = row.phone; }
   return out;
+}
+
+function validatePayment(b) {
+  if (!b.payment_method) {
+    return { method: 'online_card', status: 'paid', last4: null };
+  }
+  if (b.payment_method === 'pay_at_pickup') {
+    return { method: 'pay_at_pickup', status: 'pay_at_pickup', last4: null };
+  }
+  if (b.payment_method !== 'online_card') {
+    throw new ApiError(400, 'Geçersiz ödeme yöntemi.');
+  }
+  const holder = String(b.card_holder || '').trim();
+  const digits = String(b.card_number || '').replace(/\D/g, '');
+  const exp = String(b.card_expiry || '').trim();
+  const cvv = String(b.card_cvv || '').replace(/\D/g, '');
+  if (holder.split(/\s+/).length < 2 || holder.length < 5) {
+    throw new ApiError(400, 'Kart üzerindeki ad ve soyadı girin.');
+  }
+  if (!/^\d{16}$/.test(digits)) {
+    throw new ApiError(400, 'Geçerli 16 haneli kart numarası girin.');
+  }
+  const em = exp.match(/^(0[1-9]|1[0-2])\s*\/\s*(\d{2})$/);
+  if (!em) {
+    throw new ApiError(400, 'Son kullanma tarihini AA/YY biçiminde girin.');
+  }
+  const expMonth = Number(em[1]);
+  const expYear = 2000 + Number(em[2]);
+  const now = new Date();
+  if (expYear < now.getFullYear() || (expYear === now.getFullYear() && expMonth < (now.getMonth() + 1))) {
+    throw new ApiError(400, 'Kartın son kullanma tarihi geçmiş.');
+  }
+  if (!/^\d{3,4}$/.test(cvv)) {
+    throw new ApiError(400, 'Geçerli CVV güvenlik kodunu girin.');
+  }
+  return { method: 'online_card', status: 'paid', last4: digits.slice(-4) };
 }
 
 function createReservation(b) {
@@ -224,6 +265,7 @@ function createReservation(b) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, 'E-posta adresi geçersiz.');
   const loc = db.prepare('SELECT * FROM locations WHERE id = ?').get(Number(b.location));
   if (!loc) throw new ApiError(400, 'Teslim noktası seçin.');
+  const pay = validatePayment(b);
 
   const q = quote({ category: b.category, model: b.model, pickup: b.pickup, dropoff: b.dropoff, extras: b.extras, phone });
   const keys = q.lines.map((l) => l.key);
@@ -238,15 +280,20 @@ function createReservation(b) {
 
     let cust = db.prepare('SELECT id FROM customers WHERE phone = ?').get(phone);
     if (cust) {
-      db.prepare('UPDATE customers SET full_name = ?, email = COALESCE(NULLIF(?, \'\'), email) WHERE id = ?').run(name, email, cust.id);
+      if (email) {
+        db.prepare("UPDATE customers SET email = COALESCE(NULLIF(?, ''), email) WHERE id = ?").run(email, cust.id);
+      }
     } else {
       cust = { id: Number(db.prepare('INSERT INTO customers (full_name, phone, email) VALUES (?, ?, ?)').run(name, phone, email || null).lastInsertRowid) };
     }
 
     const code = newCode();
     const rid = Number(db.prepare(`INSERT INTO reservations
-      (code, customer_id, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(code, cust.id, veh.id, b.pickup, b.dropoff, q.days, q.daily_rate, q.extras_total, q.discount, q.total, keys.includes('delivery') ? address : null).lastInsertRowid);
+      (code, customer_id, customer_name, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address, payment_method, payment_status, card_last4)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      code, cust.id, name, veh.id, b.pickup, b.dropoff, q.days, q.daily_rate, q.extras_total, q.discount, q.total,
+      keys.includes('delivery') ? address : null, pay.method, pay.status, pay.last4
+    ).lastInsertRowid);
 
     const insEx = db.prepare('INSERT INTO reservation_extras (reservation_id, extra_id, price) VALUES (?,?,?)');
     q.lines.forEach((l) => insEx.run(rid, db.prepare('SELECT id FROM extras WHERE key = ?').get(l.key).id, l.price));

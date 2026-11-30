@@ -256,10 +256,17 @@ public sealed class Reservation : BaseEntity
     public int Discount { get; set; }
     public int Total { get; set; }
     public string? DeliveryAddress { get; set; }
+    public string PaymentMethod { get; set; } = "online_card";
+    public string PaymentStatus { get; set; } = "paid";
+    public string? CardLast4 { get; set; }
     public ReservationStatus Status { get; set; } = ReservationStatus.Active;
     public string CreatedAt { get; set; } = string.Empty;
     public string? CancelledAt { get; set; }
     public string ExtrasSummary { get; set; } = string.Empty;
+
+    public string PaymentSummary => PaymentMethod == "pay_at_pickup"
+        ? "Teslimatta POS"
+        : (!string.IsNullOrWhiteSpace(CardLast4) ? $"Online Kart (•••• {CardLast4})" : "Online Ödendi");
 
     public string StatusDisplay => Status == ReservationStatus.Active ? "Aktif" : "İptal Edildi";
 

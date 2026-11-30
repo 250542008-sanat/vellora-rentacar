@@ -120,6 +120,7 @@ public sealed class VelloraDatabase
                   id               INTEGER PRIMARY KEY,
                   code             TEXT NOT NULL UNIQUE,
                   customer_id      INTEGER NOT NULL REFERENCES customers(id),
+                  customer_name    TEXT,
                   vehicle_id       INTEGER NOT NULL REFERENCES vehicles(id),
                   pickup_date      TEXT NOT NULL,
                   dropoff_date     TEXT NOT NULL,
@@ -129,6 +130,9 @@ public sealed class VelloraDatabase
                   discount         INTEGER NOT NULL,
                   total            INTEGER NOT NULL,
                   delivery_address TEXT,
+                  payment_method   TEXT NOT NULL DEFAULT 'online_card',
+                  payment_status   TEXT NOT NULL DEFAULT 'paid',
+                  card_last4       TEXT,
                   status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
                   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
                   cancelled_at     TEXT,
@@ -165,7 +169,40 @@ public sealed class VelloraDatabase
             SeedInitialData(conn);
         }
 
+        EnsureReservationColumns(conn);
         EnsureElazigLocationsAndAccessories(conn);
+    }
+
+    private static void EnsureReservationColumns(SqliteConnection conn)
+    {
+        var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var infoCmd = conn.CreateCommand())
+        {
+            infoCmd.CommandText = "PRAGMA table_info('reservations');";
+            using var r = infoCmd.ExecuteReader();
+            while (r.Read()) cols.Add(r.GetString(1));
+        }
+
+        void AddCol(string name, string ddl)
+        {
+            if (cols.Contains(name)) return;
+            using var alter = conn.CreateCommand();
+            alter.CommandText = $"ALTER TABLE reservations ADD COLUMN {ddl};";
+            alter.ExecuteNonQuery();
+        }
+
+        AddCol("customer_name", "customer_name TEXT");
+        AddCol("payment_method", "payment_method TEXT NOT NULL DEFAULT 'online_card'");
+        AddCol("payment_status", "payment_status TEXT NOT NULL DEFAULT 'paid'");
+        AddCol("card_last4", "card_last4 TEXT");
+
+        using var backfill = conn.CreateCommand();
+        backfill.CommandText = """
+            UPDATE reservations
+            SET customer_name = (SELECT full_name FROM customers WHERE customers.id = reservations.customer_id)
+            WHERE customer_name IS NULL OR TRIM(customer_name) = '';
+            """;
+        backfill.ExecuteNonQuery();
     }
 
     private static void EnsureElazigLocationsAndAccessories(SqliteConnection conn)
