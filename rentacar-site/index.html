@@ -487,13 +487,40 @@
       <ul id="booking-list" class="booking-list"></ul>
     </section>
 
-    <!-- Vellora Blog & Yol Rehberi -->
+    <!-- Vellora Premium Blog (Premium Kiralama tarzı tam genişlikli sinematik slider + sekme çentikli vitrin) -->
     <section id="blog" class="blog-sec">
-      <div class="editorial-kicker"><span id="blog-kicker">Vellora Magazin &amp; Sürüş Kültürü</span></div>
-      <h2 class="section-title">Blog &amp; Yol Rehberi</h2>
-      <p class="section-sub">Rota önerileri, elektrikli sürüş ipuçları ve güvenli araç kiralama rehberleri.</p>
-      <div id="blog-tabs" class="blog-tabs" role="tablist" aria-label="Blog kategorileri"></div>
-      <div id="blog-grid" class="blog-grid"></div>
+      <div id="pblog-slider" class="pblog-hero-slider" role="region" aria-label="Blog Slider">
+        <div id="pblog-slides" class="pblog-slides"></div>
+
+        <button id="pblog-prev" class="pblog-arrow pblog-arrow-prev" type="button" aria-label="Önceki blog yazısı">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+            <path d="M26.5 6L13.5 20L26.5 34" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button id="pblog-next" class="pblog-arrow pblog-arrow-next" type="button" aria-label="Sonraki blog yazısı">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+            <path d="M13.5 6L26.5 20L13.5 34" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <div id="pblog-dots" class="pblog-dots" role="tablist" aria-label="Blog slaytları"></div>
+      </div>
+
+      <div id="pblog-archive" class="pblog-showcase-wrap">
+        <div class="pblog-notch-bar">
+          <span id="pblog-notch-title" class="pblog-notch-title">Premium Blog</span>
+        </div>
+        <div class="pblog-sheet">
+          <div class="pblog-sheet-head">
+            <div id="blog-tabs" class="pblog-filter-tabs" role="tablist" aria-label="Blog kategorileri"></div>
+          </div>
+          <div id="blog-grid" class="pblog-banner-list"></div>
+          <div class="pblog-more-wrap">
+            <button id="pblog-toggle-all" class="pblog-more-btn" type="button"></button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Destek / iletişim -->
@@ -663,6 +690,7 @@
 
   <script src="js/api.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/sea.js"></script>
   <script src="js/main.js"></script>
   <script src="js/chatbot.js"></script>
 </body>

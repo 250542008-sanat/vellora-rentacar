@@ -404,7 +404,28 @@ nav.scrolled {
     background: url("../images/hero-sedan.png") center / 100% 100% no-repeat;
 }
 
-/* Canlı hareketli deniz katmanı — sadece deniz yüzeyine maskelenmiş gerçekçi dalga, yakamoz ve kıyı köpüğü */
+/* WebGL 3B perspektifli gerçekçi okyanus dalga simülasyonu katmanı */
+.sea-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+    display: block;
+    animation: seaCanvasFadeIn 0.75s ease-out both;
+}
+
+@keyframes seaCanvasFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.hero-stage.webgl-sea-ready .sea-live {
+    display: none;
+}
+
+/* Canlı hareketli deniz yedek katmanı (WebGL kapalıysa devreye girer) */
 .sea-live {
     position: absolute;
     inset: 0;

@@ -151,10 +151,12 @@ window.VelloraI18n = (function () {
       navFeatured: 'Öne Çıkanlar', navFleet: 'Filo', navEconomy: 'Ekonomik', navSuv: 'SUV',
       navElectric: 'Elektrikli', navLuxury: 'Lüks', navCampaigns: 'Kampanyalar',
       navServices: 'Hizmetler', navBooking: 'Rezervasyon', navBlog: 'Blog', navSupport: 'Destek', navFaq: 'SSS',
-      blogKicker: 'Vellora Magazin & Sürüş Kültürü', blogTitle: 'Blog & Yol Rehberi',
+      blogKicker: 'Premium Blog', blogTitle: 'Premium Blog',
       blogSub: 'Rota önerileri, elektrikli sürüş ipuçları ve güvenli araç kiralama rehberleri.',
       blogTabTravel: 'Rota & Seyahat', blogTabEv: 'Elektrikli & Hibrit', blogTabGuide: 'Kiralama & Güvenlik',
-      blogReadBtn: 'Yazıyı Oku →', blogTipsHeading: 'Editörün Öne Çıkan İpuçları',
+      blogReadBtn: 'İçeriği Görüntüle', blogGoBtn: 'Bloga Git',
+      blogShowAll: 'Tüm Blog İçeriklerini Gör ({n})', blogShowLess: 'Daha Az Göster',
+      blogTipsHeading: 'Editörün Öne Çıkan İpuçları',
       blogBookCta: '{name} Araçları İncele & Kirala', blogAuthor: 'Vellora Editör Ekibi',
       navSearchTitle: 'Araç ara', navAccountTitle: 'Rezervasyonumu sorgula',
       themeToLight: 'Açık temaya geç', themeToDark: 'Koyu temaya geç', langLabel: 'Dil seçimi',
@@ -300,10 +302,12 @@ window.VelloraI18n = (function () {
       navFeatured: 'Featured', navFleet: 'Fleet', navEconomy: 'Economy', navSuv: 'SUV',
       navElectric: 'Electric', navLuxury: 'Luxury', navCampaigns: 'Offers',
       navServices: 'Extras', navBooking: 'Book Now', navBlog: 'Blog', navSupport: 'Support', navFaq: 'FAQ',
-      blogKicker: 'Vellora Journal & Driving Culture', blogTitle: 'Blog & Road Guide',
+      blogKicker: 'Premium Blog', blogTitle: 'Premium Blog',
       blogSub: 'Scenic routes, EV charging insights, and expert car rental guides.',
       blogTabTravel: 'Routes & Travel', blogTabEv: 'EV & Hybrid', blogTabGuide: 'Rental & Safety',
-      blogReadBtn: 'Read Article →', blogTipsHeading: 'Key Driving Takeaways',
+      blogReadBtn: 'View Content', blogGoBtn: 'Go to Blog',
+      blogShowAll: 'View All Blog Articles ({n})', blogShowLess: 'Show Less',
+      blogTipsHeading: 'Key Driving Takeaways',
       blogBookCta: 'Explore & Rent {name}', blogAuthor: 'Vellora Editorial Desk',
       navSearchTitle: 'Search vehicles', navAccountTitle: 'Manage my booking',
       themeToLight: 'Switch to light mode', themeToDark: 'Switch to dark mode', langLabel: 'Language',
@@ -448,10 +452,12 @@ window.VelloraI18n = (function () {
       navFeatured: 'Highlights', navFleet: 'Flotte', navEconomy: 'Economy', navSuv: 'SUV',
       navElectric: 'Elektro', navLuxury: 'Luxus', navCampaigns: 'Angebote',
       navServices: 'Extras', navBooking: 'Buchen', navBlog: 'Blog', navSupport: 'Kontakt', navFaq: 'FAQ',
-      blogKicker: 'Vellora Magazin & Fahrkultur', blogTitle: 'Blog & Reiseführer',
+      blogKicker: 'Premium Blog', blogTitle: 'Premium Blog',
       blogSub: 'Routentipps, Ratgeber für Elektroautos und sicheres Mieten.',
       blogTabTravel: 'Routen & Reise', blogTabEv: 'Elektro & Hybrid', blogTabGuide: 'Miete & Sicherheit',
-      blogReadBtn: 'Beitrag lesen →', blogTipsHeading: 'Wichtige Praxistipps',
+      blogReadBtn: 'Inhalt ansehen', blogGoBtn: 'Zum Blog',
+      blogShowAll: 'Alle Blogbeiträge ansehen ({n})', blogShowLess: 'Weniger anzeigen',
+      blogTipsHeading: 'Wichtige Praxistipps',
       blogBookCta: '{name} entdecken & mieten', blogAuthor: 'Vellora Redaktion',
       navSearchTitle: 'Fahrzeug suchen', navAccountTitle: 'Buchung verwalten',
       themeToLight: 'Zum hellen Modus wechseln', themeToDark: 'Zum dunklen Modus wechseln', langLabel: 'Sprache',
@@ -1121,6 +1127,7 @@ window.VelloraI18n = (function () {
 
     setText('#rezervasyonlarim .section-title', t('myBookingsTitle'));
 
+    setText('#pblog-notch-title', t('blogTitle'));
     setText('#blog-kicker', t('blogKicker'));
     setText('#blog .section-title', t('blogTitle'));
     setText('#blog .section-sub', t('blogSub'));

@@ -67,7 +67,7 @@
   }));
 
   /* ---------- Scroll reveal ---------- */
-  const revealTargets = $$('.featured-wrap, .promo, .pk-header, .pk-track-wrap, .srv-track-wrap, .blog-tabs, .blog-grid, .feature, .booking-form, .support-form, .support-info, .faq-list, .faq-cta, .section-title, .section-sub');
+  const revealTargets = $$('.featured-wrap, .promo, .pk-header, .pk-track-wrap, .srv-track-wrap, .pblog-hero-slider, .pblog-showcase-wrap, .feature, .booking-form, .support-form, .support-info, .faq-list, .faq-cta, .section-title, .section-sub');
   revealTargets.forEach((n) => n.classList.add('reveal'));
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
@@ -1675,11 +1675,50 @@
     openModal(w, true);
   }
 
+  function makeChevronBtn(label, onClick) {
+    const btn = el('button', 'pblog-btn-solid', null, { type: 'button' });
+    btn.appendChild(el('span', null, label));
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M9 5L16 12L9 19');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.1');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+    btn.appendChild(svg);
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
   function renderBlog() {
+    const sliderBox = $('#pblog-slider');
+    const slidesWrap = $('#pblog-slides');
+    const dotsBox = $('#pblog-dots');
+    const prevBtn = $('#pblog-prev');
+    const nextBtn = $('#pblog-next');
+    const archiveBox = $('#pblog-archive');
     const tabsBox = $('#blog-tabs');
     const grid = $('#blog-grid');
-    if (!tabsBox || !grid) return;
+    const toggleAllBtn = $('#pblog-toggle-all');
+    if (!slidesWrap || !tabsBox || !grid) return;
+
+    let slideIdx = 0;
+    let slideTimer = 0;
+    let sliderPaused = false;
     let curCat = 'all';
+    let showAll = false;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function isStudioImage(src) {
+      return /electric\.png|models\//.test(src || '');
+    }
 
     function getGroups() {
       return [
@@ -1690,55 +1729,179 @@
       ];
     }
 
-    function draw() {
-      tabsBox.innerHTML = '';
-      getGroups().forEach((g) => {
-        const b = el('button', 'pk-tab' + (curCat === g.key ? ' active' : ''), g.label, { type: 'button', role: 'tab', 'aria-selected': String(curCat === g.key) });
-        b.addEventListener('click', () => { curCat = g.key; draw(); });
-        tabsBox.appendChild(b);
+    function setActiveSlide(next) {
+      slideIdx = (next + BLOG_POSTS.length) % BLOG_POSTS.length;
+      $$('.pblog-slide', slidesWrap).forEach((s, i) => {
+        s.classList.toggle('active', i === slideIdx);
+        s.setAttribute('aria-hidden', String(i !== slideIdx));
       });
+      if (dotsBox) {
+        $$('.pblog-dot', dotsBox).forEach((d, i) => {
+          const on = i === slideIdx;
+          d.classList.toggle('active', on);
+          d.setAttribute('aria-selected', String(on));
+        });
+      }
+    }
 
-      grid.innerHTML = '';
-      BLOG_POSTS.filter((raw) => curCat === 'all' || raw.cat === curCat).forEach((raw) => {
+    function scheduleSlide() {
+      clearInterval(slideTimer);
+      if (reduced) return;
+      slideTimer = setInterval(() => {
+        if (!sliderPaused && !document.hidden) setActiveSlide(slideIdx + 1);
+      }, 5600);
+    }
+
+    function drawSlider() {
+      slidesWrap.innerHTML = '';
+      if (dotsBox) dotsBox.innerHTML = '';
+
+      BLOG_POSTS.forEach((raw, idx) => {
         const p = I && I.blogPost ? I.blogPost(raw) : raw;
-        const card = el('article', 'blog-card');
-        const media = el('div', 'blog-media');
-        media.appendChild(carImg(raw.image, null, p.title, { loading: 'lazy' }));
-        media.appendChild(el('span', 'blog-cat-pill', p.catLabel));
-        media.appendChild(el('span', 'blog-read-pill', p.readTime));
-        media.addEventListener('click', () => openBlogReader(raw));
-        card.appendChild(media);
+        const slide = el(
+          'article',
+          'pblog-slide' + (idx === slideIdx ? ' active' : '') + (isStudioImage(raw.image) ? ' is-studio' : ''),
+          null,
+          { 'aria-hidden': String(idx !== slideIdx) }
+        );
+        slide.appendChild(carImg(raw.image, 'pblog-slide-bg', p.title, { loading: idx === 0 ? 'eager' : 'lazy' }));
 
-        const body = el('div', 'blog-body');
-        const meta = el('div', 'blog-meta');
-        meta.appendChild(el('span', null, p.date));
-        const catObj = V.cat(raw.slug);
-        if (catObj) meta.appendChild(el('span', null, cName(catObj)));
-        body.appendChild(meta);
+        const inner = el('div', 'pblog-slide-inner');
+        inner.appendChild(el('p', 'pblog-date', p.date));
 
-        const h3 = el('h3', null, p.title);
-        h3.addEventListener('click', () => openBlogReader(raw));
-        body.appendChild(h3);
-        body.appendChild(el('p', null, p.excerpt));
+        const kicker = el('h6', 'pblog-kicker');
+        kicker.appendChild(el('span', null, t('blogKicker')));
+        kicker.appendChild(el('span', 'pblog-kicker-sep', '·'));
+        kicker.appendChild(el('span', 'pblog-kicker-cat', p.catLabel));
+        inner.appendChild(kicker);
 
-        const tags = el('div', 'blog-tags');
-        (p.tags || []).forEach((tg) => tags.appendChild(el('span', 'blog-tag', tg)));
-        body.appendChild(tags);
+        const h2 = el('h2', 'pblog-title', p.title);
+        h2.addEventListener('click', () => openBlogReader(raw));
+        inner.appendChild(h2);
 
-        const foot = el('div', 'blog-foot');
-        foot.appendChild(el('span', 'blog-author', t('blogAuthor')));
-        const readBtn = el('button', 'btn-ghost btn-sm', t('blogReadBtn'), { type: 'button' });
-        readBtn.addEventListener('click', () => openBlogReader(raw));
-        foot.appendChild(readBtn);
-        body.appendChild(foot);
+        inner.appendChild(el('p', 'pblog-excerpt', p.excerpt));
 
-        card.appendChild(body);
-        grid.appendChild(card);
+        const actions = el('div', 'pblog-actions');
+        actions.appendChild(makeChevronBtn(t('blogReadBtn'), () => openBlogReader(raw)));
+
+        const goBlogBtn = el('button', 'pblog-btn-outline', t('blogGoBtn'), { type: 'button' });
+        goBlogBtn.addEventListener('click', () => {
+          curCat = 'all';
+          showAll = true;
+          drawArchive();
+          if (archiveBox) archiveBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        actions.appendChild(goBlogBtn);
+
+        inner.appendChild(actions);
+        slide.appendChild(inner);
+        slidesWrap.appendChild(slide);
+
+        if (dotsBox) {
+          const dot = el('button', 'pblog-dot' + (idx === slideIdx ? ' active' : ''), null, {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(idx === slideIdx),
+            'aria-label': (idx + 1) + '. blog'
+          });
+          dot.addEventListener('click', () => { setActiveSlide(idx); scheduleSlide(); });
+          dotsBox.appendChild(dot);
+        }
       });
     }
 
-    refreshBlogHook = draw;
-    draw();
+    function drawArchive() {
+      const notchTitle = $('#pblog-notch-title');
+      if (notchTitle) notchTitle.textContent = t('blogTitle');
+
+      tabsBox.innerHTML = '';
+      getGroups().forEach((g) => {
+        const b = el('button', 'pk-tab' + (curCat === g.key ? ' active' : ''), g.label, {
+          type: 'button',
+          role: 'tab',
+          'aria-selected': String(curCat === g.key)
+        });
+        b.addEventListener('click', () => {
+          curCat = g.key;
+          if (curCat !== 'all') showAll = true;
+          drawArchive();
+        });
+        tabsBox.appendChild(b);
+      });
+
+      const filtered = BLOG_POSTS.filter((raw) => curCat === 'all' || raw.cat === curCat);
+      const visibleList = (curCat === 'all' && !showAll) ? filtered.slice(0, 3) : filtered;
+
+      grid.innerHTML = '';
+      visibleList.forEach((raw) => {
+        const p = I && I.blogPost ? I.blogPost(raw) : raw;
+        const card = el('article', 'pblog-banner-card' + (isStudioImage(raw.image) ? ' is-studio' : ''));
+        card.appendChild(carImg(raw.image, 'pblog-banner-img', p.title, { loading: 'lazy' }));
+
+        const content = el('div', 'pblog-banner-content');
+        const meta = el('div', 'pblog-banner-meta');
+        meta.appendChild(el('span', null, p.date));
+        meta.appendChild(el('span', 'pblog-banner-badge', p.catLabel));
+        meta.appendChild(el('span', null, p.readTime));
+        content.appendChild(meta);
+
+        const h3 = el('h3', null, p.title);
+        h3.addEventListener('click', () => openBlogReader(raw));
+        content.appendChild(h3);
+
+        content.appendChild(el('p', null, p.excerpt));
+        content.appendChild(makeChevronBtn(t('blogReadBtn'), () => openBlogReader(raw)));
+
+        card.appendChild(content);
+        grid.appendChild(card);
+      });
+
+      if (toggleAllBtn && toggleAllBtn.parentElement) {
+        if (curCat === 'all' && filtered.length > 3) {
+          toggleAllBtn.parentElement.hidden = false;
+          toggleAllBtn.textContent = showAll
+            ? t('blogShowLess')
+            : t('blogShowAll', { n: filtered.length });
+        } else {
+          toggleAllBtn.parentElement.hidden = true;
+        }
+      }
+    }
+
+    if (prevBtn) prevBtn.onclick = () => { setActiveSlide(slideIdx - 1); scheduleSlide(); };
+    if (nextBtn) nextBtn.onclick = () => { setActiveSlide(slideIdx + 1); scheduleSlide(); };
+    if (toggleAllBtn) {
+      toggleAllBtn.onclick = () => {
+        showAll = !showAll;
+        drawArchive();
+        if (!showAll && archiveBox) archiveBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    }
+
+    if (sliderBox) {
+      sliderBox.addEventListener('mouseenter', () => { sliderPaused = true; });
+      sliderBox.addEventListener('mouseleave', () => { sliderPaused = false; });
+      let dragX = null;
+      sliderBox.addEventListener('pointerdown', (e) => { dragX = e.clientX; }, { passive: true });
+      sliderBox.addEventListener('pointerup', (e) => {
+        if (dragX === null) return;
+        const dx = e.clientX - dragX;
+        dragX = null;
+        if (Math.abs(dx) > 44) {
+          setActiveSlide(slideIdx + (dx < 0 ? 1 : -1));
+          scheduleSlide();
+        }
+      }, { passive: true });
+    }
+
+    function drawAll() {
+      drawSlider();
+      drawArchive();
+    }
+
+    refreshBlogHook = drawAll;
+    drawAll();
+    scheduleSlide();
   }
 
   /* ---------- Merak Edilen Sorular (SSS Akordeon) ---------- */
