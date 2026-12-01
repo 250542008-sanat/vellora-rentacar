@@ -1,12 +1,17 @@
 /*
- * Vellora Rent A Car — Gerçekçi Kıyı Okyanus Dalga Simülasyonu (WebGL Cinemagraph Shader)
+ * Vellora Rent A Car — Fotogerçekçi Kıyı Okyanus Sinemagraf Gölgelendiricisi (WebGL)
  *
- * Hero (#filo) sahnesindeki deniz yüzeyini 3B perspektif düzlemine izdüşürerek:
- *  - Çok yönlü Trochoidal/Gerstner okyanus kabarmaları (swell) ve rüzgar çırpıntıları
- *  - Gerçek fotoğraf dokusu kırılması (refraction) ve 3B yüzey normali hesaplaması
- *  - Schlick Fresnel gökyüzü yansıması ve fırtına bulutu aralığından vuran gümüşi yakamoz
- *  - Dalga sırtlarında organik köpüklenme (whitecaps) ve sol koydaki kayalıklara vuran kıyı köpüğü
- * üretir. Araba tavanı, kayalıklar ve ufuk çizgisi yumuşak maskeyle %100 net korunur.
+ * Teknik Mimari:
+ *  1) Piksel hassasiyetli 3 kanallı maske (images/hero-sea-mask.png):
+ *     - R: Deniz suyu alfa maskesi (ufuk, burun kayalıkları, deniz kayaları ve araç tavanı %100 korunur)
+ *     - G: Sol koydaki kıyı kırılma / köpük (surf) bölgesi
+ *     - B: Ufuktan (0) ön plana (1) perspektif derinlik gradyanı
+ *  2) Varyans Koruyucu Çift Fazlı Akış (Variance-Preserving Dual-Phase Flow Advection):
+ *     - Orijinal DSLR fotoğrafındaki gerçek dalga dokusunu bulanıklaştırmadan ve döngü sıçraması
+ *       olmadan kıyıya ve koya doğru sürekli akıtır (Neyret & Heitz varyans koruma formülü).
+ *  3) Yamaç Kamerası (Cliff-View) Ölçekli 10:1 Anizotropik 3B Okyanus Kabarmaları & Alacakaranlık Işığı:
+ *     - Fotoğrafın gerçek dalga sıklığıyla birebir örtüşen 70+ perspektifli dalga sırtı, yürüyen
+ *       dalga setleri (swell sets), ince gümüşi bulut yakamozu ve koya vuran gerçekçi kıyı köpüğü.
  */
 (function () {
   'use strict';
@@ -32,7 +37,7 @@
     powerPreference: 'high-performance'
   });
 
-  if (!gl) return; // WebGL desteklenmiyorsa CSS yedek katmanı devreye girer
+  if (!gl) return;
 
   const VERT_SRC = `
     attribute vec2 aPos;
@@ -47,9 +52,9 @@
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D uTex;
+    uniform sampler2D uMask;
     uniform float uTime;
 
-    /* --- Örütülü (procedural) gürültü ve FBM köpük/rüzgar dokusu --- */
     float hash21(vec2 p) {
       p = fract(p * vec2(234.34, 435.345));
       p += dot(p, p + 34.23);
@@ -79,195 +84,118 @@
       return v;
     }
 
-    /* --- hero-sedan.png (1:1) üzerindeki deniz sınırları --- */
-    float seaTopBoundary(float u) {
-      float openHorizon = mix(0.5245, 0.5208, clamp((u - 0.37) / 0.63, 0.0, 1.0));
-      // Sol uzaktaki burun (headland) silüeti denize doğru eğimli iner
-      float headland = 0.5235 + clamp((0.376 - u) * 1.02, 0.0, 0.0305);
-      float coveTop = mix(0.5555, 0.5495, clamp((u - 0.195) / 0.15, 0.0, 1.0));
-      if (u < 0.346) return coveTop;
-      if (u < 0.377) return max(openHorizon, headland);
-      return openHorizon;
-    }
+    /* Yamaç perspektifli gerçek ölçekli okyanus dalga spektrumu (75+ ince sırt + yürüyen ana dalga seti) */
+    float cliffWaves(vec2 w, float t) {
+      float warp = (vnoise(vec2(w.x * 0.34 - t * 0.20, w.y * 0.16 + t * 0.14)) - 0.5) * 2.3;
 
-    float seaBottomBoundary(float u) {
-      // Kıyı kayalıkları + Mercedes tavan/cam silüeti + sağ falez sınırı
-      if (u < 0.295) {
-        return mix(0.5665, 0.5650, clamp((u - 0.19) / 0.105, 0.0, 1.0));
-      }
-      if (u < 0.355) {
-        return mix(0.5650, 0.5710, (u - 0.295) / 0.060);
-      }
-      if (u < 0.398) {
-        return mix(0.5710, 0.6210, (u - 0.355) / 0.043);
-      }
-      if (u < 0.476) {
-        return mix(0.6210, 0.5955, (u - 0.398) / 0.078);
-      }
-      if (u < 0.610) {
-        return 0.5950;
-      }
-      if (u < 0.690) {
-        return mix(0.5950, 0.6190, (u - 0.610) / 0.080);
-      }
-      if (u < 0.755) {
-        return mix(0.6190, 0.6465, (u - 0.690) / 0.065);
-      }
-      if (u < 0.875) {
-        return mix(0.6465, 0.6545, (u - 0.755) / 0.120);
-      }
-      return mix(0.6545, 0.6725, (u - 0.875) / 0.125);
-    }
+      // 1) Kıyıya yürüyen geniş okyanus kabarması (rolling groundswell set)
+      float p0 = (-w.x * 0.24 + w.y * 0.42) * 0.92 + t * 1.85 + warp * 0.55;
+      float s0 = pow(max(0.5 + 0.5 * sin(p0), 0.0001), 1.75) * 2.0 - 1.0;
 
-    /* --- Gerstner/Trochoidal keskinleştirilmiş çok yönlü okyanus dalga yüksekliği --- */
-    float trochoid(float ph, float sharp) {
-      float s = max(0.5 + 0.5 * sin(ph), 0.0001);
-      return pow(s, sharp) * 2.0 - 1.0;
-    }
+      // 2) Ana dalga sırtları (fotoğraftaki gerçek dalga boyu ile birebir ölçekte)
+      float p1 = (-w.x * 0.32 + w.y * 1.00) * 1.18 + t * 2.45 + warp;
+      float s1 = pow(max(0.5 + 0.5 * sin(p1), 0.0001), 1.85) * 2.0 - 1.0;
 
-    float oceanHeight(vec2 w, float t) {
-      // Hafif organik bükülme ile düz cetvel çizgisi hissini tamamen kır
-      float warp = vnoise(w * 0.22 + vec2(-t * 0.08, t * 0.05)) * 1.35;
+      // 3) Çapraz kırılımlı ikincil dalga treni (kesintisiz düz çizgi oluşmasını engeller)
+      float p2 = (w.x * 0.45 + w.y * 0.94) * 1.66 + t * 2.95 - warp * 0.80;
+      float s2 = pow(max(0.5 + 0.5 * sin(p2), 0.0001), 1.65) * 2.0 - 1.0;
 
-      // 1) Ana açık deniz kabarması (sol kıyıya ve kameraya doğru diyagonal)
-      float ph1 = dot(w, vec2(-0.44, 0.898)) * 1.55 + t * 1.62 + warp * 0.65;
-      float w1 = trochoid(ph1, 1.75) * 0.44;
+      // 4) Rüzgar çırpıntıları ve kılcal yüzey dokusu
+      float p3 = (-w.x * 0.64 + w.y * 0.86) * 3.05 + t * 3.90 + warp * 0.45;
+      float s3 = sin(p3);
 
-      // 2) İkincil çapraz okyanus dalga seti (girişim / wave-set etkisi)
-      float ph2 = dot(w, vec2(-0.78, 0.625)) * 2.35 + t * 2.05 - warp * 0.45;
-      float w2 = trochoid(ph2, 1.60) * 0.27;
+      float p4 = (w.x * 0.52 + w.y * 1.12) * 5.50 + t * 5.20;
+      float s4 = sin(p4 + vnoise(vec2(w.x * 1.2, w.y * 0.6 + t * 0.5)) * 2.4);
 
-      // 3) Orta frekanslı kıyı yansıma dalgası
-      float ph3 = dot(w, vec2(0.24, 0.97)) * 3.60 + t * 2.48 + warp * 0.35;
-      float w3 = trochoid(ph3, 1.45) * 0.16;
-
-      // 4) Rüzgar kaynaklı ince yüzey çırpıntıları (capillary chop)
-      float ph4 = dot(w, vec2(-0.58, 0.81)) * 7.40 + t * 3.70;
-      float w4 = sin(ph4 + vnoise(w * 0.9 + t * 0.3) * 2.2) * 0.075;
-
-      float chop = (fbm(w * 1.35 + vec2(t * 0.42, t * 0.28)) - 0.5) * 0.14;
-      return w1 + w2 + w3 + w4 + chop;
+      return s0 * 0.30 + s1 * 0.36 + s2 * 0.24 + s3 * 0.14 + s4 * 0.08;
     }
 
     void main() {
-      float u = vUv.x;
-      float v = 1.0 - vUv.y; // Görüntü üstten alta 0..1
+      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
 
-      if (u < 0.188 || v < 0.518 || v > 0.678) {
+      if (uv.x < 0.185 || uv.y < 0.515 || uv.y > 0.682) {
         gl_FragColor = vec4(0.0);
         return;
       }
 
-      float topB = seaTopBoundary(u);
-      float botB = seaBottomBoundary(u);
-      if (v <= topB - 0.004 || v >= botB + 0.004) {
+      vec3 mData = texture2D(uMask, uv).rgb;
+      float waterMask = mData.r;
+      if (waterMask <= 0.003) {
         gl_FragColor = vec4(0.0);
         return;
       }
 
-      // Kenarlarda pürüzsüz geçiş maskesi (ufuk, kayalıklar ve araç tavanı net kalır)
-      float fadeLeft  = smoothstep(0.192, 0.224, u);
-      float fadeTop   = smoothstep(topB - 0.0015, topB + 0.0085, v);
-      float fadeBot   = smoothstep(botB + 0.0010, botB - 0.0115, v);
-      float mask = fadeLeft * fadeTop * fadeBot;
-      if (mask <= 0.002) {
-        gl_FragColor = vec4(0.0);
-        return;
-      }
+      float surfZone = mData.g;
+      float persp = clamp(mData.b, 0.008, 1.0);
 
-      // 3B perspektif düzlem koordinatları: ufukta sık ve küçük, önde geniş ve derin dalgalar
-      float horizon = 0.5175;
-      float persp = clamp((v - horizon) / 0.160, 0.014, 1.0);
-      float invZ = 1.0 / (persp + 0.036);
-      vec2 world = vec2((u - 0.52) * invZ * 2.35, invZ * 0.92);
+      // Yamaç kamerasından 3B deniz düzlemine izdüşüm (anizotropik 10:1 yatay-dikey perspektif)
+      float invZ = 1.0 / (persp + 0.052);
+      vec2 world = vec2((uv.x - 0.52) * invZ * 13.5, invZ * 30.0);
 
-      // Ufukta aşırı yüksek frekanslı titreşimi (aliasing) sönümle
-      float distAtten = smoothstep(0.014, 0.11, persp);
+      float eps = 0.08;
+      float hC = cliffWaves(world, uTime);
+      float hX = cliffWaves(world + vec2(eps, 0.0), uTime);
+      float hZ = cliffWaves(world + vec2(0.0, eps), uTime);
+      float dhdx = (hX - hC) / eps;
+      float dhdz = (hZ - hC) / eps;
 
-      float eps = mix(0.14, 0.035, persp);
-      float hC = oceanHeight(world, uTime);
-      float hX = oceanHeight(world + vec2(eps, 0.0), uTime);
-      float hZ = oceanHeight(world + vec2(0.0, eps), uTime);
+      // Kıyı, kayalık ve araba tavanı sınırlarında sıfıra inen güvenli deplasman çarpanı
+      float edgeSafe = clamp((waterMask - 0.10) / 0.65, 0.0, 1.0);
+      float distFade = clamp((persp - 0.01) / 0.14, 0.20, 1.0);
 
-      float dhdx = ((hX - hC) / eps) * mix(0.38, 1.0, distAtten);
-      float dhdz = ((hZ - hC) / eps) * mix(0.45, 1.0, distAtten);
+      // 1) Varyans Koruyucu Çift Fazlı Fotoğraf Akışı (DSLR dalga keskinliğini %100 korur)
+      float cycle = 5.4;
+      float phaseShift = vnoise(vec2(uv.x * 4.5, uv.y * 12.0)) * 0.35;
+      float ph0 = fract(uTime / cycle + phaseShift);
+      float ph1 = fract(ph0 + 0.5);
+      float w0 = 1.0 - abs(2.0 * ph0 - 1.0);
+      float w1 = 1.0 - w0;
 
-      // Yüzey normali ve bakış açısı
-      vec3 N = normalize(vec3(-dhdx * 0.52, 1.0, -dhdz * 0.62));
-      vec3 V = normalize(vec3((0.54 - u) * 0.35, mix(0.13, 0.42, persp), 1.0));
-
-      // Orijinal fotoğraftaki koyu kayacıkları (ör. 0.41, 0.547 deniz kayaları) koru
-      vec3 baseOrig = texture2D(uTex, vec2(u, v)).rgb;
-      float origLuma = dot(baseOrig, vec3(0.299, 0.587, 0.114));
-      float rockGuard = smoothstep(0.022, 0.055, origLuma + (baseOrig.b - baseOrig.r) * 0.45);
-      mask *= mix(0.25, 1.0, rockGuard);
-
-      // Gerçek fotoğraf piksellerini perspektife duyarlı dalga kırılmasıyla (refraction) oynat
-      float edgeSafe = smoothstep(0.0, 0.35, fadeTop) * smoothstep(0.0, 0.45, fadeBot) * fadeLeft;
+      // Koya doğru sola (-u) ve kıyıya doğru öne (+v) perspektif ölçekli dalga ilerleyişi
+      vec2 flow = vec2(-0.025 * (0.14 + 0.86 * persp), 0.0085 * (0.10 + 0.90 * persp)) * edgeSafe;
       vec2 refr = vec2(
-        dhdx * (0.0014 + 0.0068 * persp),
-        (dhdz * 0.55 + hC * 0.45) * (0.0007 + 0.0044 * persp)
-      ) * edgeSafe * rockGuard;
+        dhdx * (0.00055 + 0.0029 * persp),
+        dhdz * (0.00028 + 0.0016 * persp)
+      ) * edgeSafe;
 
-      vec2 sampleUv = vec2(
-        clamp(u + refr.x, 0.195, 0.998),
-        clamp(v + refr.y, topB + 0.002, botB - 0.002)
-      );
-      vec3 refrCol = texture2D(uTex, sampleUv).rgb;
+      vec2 uv0 = clamp(uv - flow * (ph0 - 0.5) + refr, vec2(0.192, 0.5205), vec2(0.998, 0.673));
+      vec2 uv1 = clamp(uv - flow * (ph1 - 0.5) + refr * 0.90, vec2(0.192, 0.5205), vec2(0.998, 0.673));
 
-      // Derin çukur gölgesi ve sırt aydınlanması (3B dalga hacmi)
-      vec3 deepTrough = vec3(0.024, 0.068, 0.098);
-      vec3 swellTint  = vec3(0.075, 0.165, 0.215);
-      float waveShade = clamp(hC * 0.5 + 0.5, 0.0, 1.0);
-      vec3 waterCol = mix(refrCol * 0.78 + deepTrough * 0.24, refrCol * 1.14 + swellTint * 0.18, waveShade);
+      vec3 s0 = texture2D(uTex, uv0).rgb;
+      vec3 s1 = texture2D(uTex, uv1).rgb;
+      // Donanım mipmap (bias 3.2) ile yerel ortalama rengi tek örnekte al
+      vec3 m0 = texture2D(uTex, uv0, 3.2).rgb;
+      vec3 m1 = texture2D(uTex, uv1, 3.2).rgb;
 
-      // Schlick Fresnel gökyüzü yansıması (sağ üstteki bulut açıklığından vuran gümüş-arduvaz ışık)
-      float ndotv = clamp(dot(N, V), 0.0, 0.9999);
-      float fresnel = 0.04 + 0.96 * pow(max(1.0 - ndotv, 0.0001), 4.2);
-      float skyOpenRight = smoothstep(0.36, 0.88, u);
-      vec3 skyDark  = vec3(0.11, 0.19, 0.24);
-      vec3 skyLight = vec3(0.56, 0.67, 0.73);
-      vec3 skyRefl  = mix(skyDark, skyLight, skyOpenRight * 0.75 + 0.15);
-      waterCol = mix(waterCol, skyRefl, clamp(fresnel * 0.42 * (0.45 + 0.55 * distAtten), 0.0, 0.46));
+      vec3 blendedMean = w0 * m0 + w1 * m1;
+      float invNorm = inversesqrt(max(w0 * w0 + w1 * w1, 0.25));
+      vec3 waterCol = blendedMean + (w0 * (s0 - m0) + w1 * (s1 - m1)) * invNorm;
 
-      // Bulut aralığından denize vuran gerçekçi gümüşi alacakaranlık yakamozu (specular glint)
-      vec3 L = normalize(vec3(0.38, 0.24, -0.89));
-      vec3 H = normalize(L + V);
-      float ndoth = max(dot(N, H), 0.0001);
-      float specBroad = pow(ndoth, 26.0);
-      float specSharp = pow(ndoth, 110.0);
-      float skyCorridor = smoothstep(0.40, 0.78, u) * (1.0 - smoothstep(0.92, 1.02, u));
-      vec3 glintCol = vec3(0.74, 0.85, 0.90) * (specBroad * 0.26 + specSharp * 0.52) * (0.35 + 0.85 * skyCorridor);
-      waterCol += glintCol * rockGuard;
+      // 2) Gerçekçi 3B dalga yamacı gölgesi ve alacakaranlık gökyüzü yansıması
+      float slopeShade = clamp(dhdz * 0.16 + hC * 0.10, -0.22, 0.25) * distFade;
+      float skyRight = smoothstep(0.34, 0.90, uv.x);
+      vec3 twilightSky = vec3(0.34 + 0.18 * skyRight, 0.43 + 0.18 * skyRight, 0.49 + 0.17 * skyRight);
+      waterCol = waterCol * (1.0 + slopeShade * 0.62) + max(slopeShade, 0.0) * twilightSky * 0.19;
 
-      // 1) Açık deniz dalga sırtlarında kırılan organik beyaz köpükler (whitecaps)
-      float steep = length(vec2(dhdx, dhdz));
-      float foamNoise = fbm(world * 3.4 + vec2(-uTime * 0.55, uTime * 0.35));
-      float whitecap = smoothstep(0.52, 0.92, hC * 0.72 + steep * 0.34 + (foamNoise - 0.5) * 0.42);
-      // Köpüğün dalga ardında bıraktığı dantel izi
-      float wakeLace = smoothstep(0.46, 0.78, foamNoise) * smoothstep(0.24, 0.68, hC + 0.15) * 0.28;
-      float openFoam = clamp(whitecap * 0.72 + wakeLace, 0.0, 0.82) * distAtten * rockGuard;
+      // İnce dalga sırtlarında kırılan gerçekçi gümüş-arduvaz yakamoz parıltısı (asla bulanık leke yapmaz)
+      float glint = pow(clamp(dhdz * 0.44 + hC * 0.36, 0.0001, 1.0), 5.2) * distFade * (0.28 + 0.72 * skyRight);
+      waterCol += glint * vec3(0.24, 0.29, 0.33);
 
-      // 2) Sol koydaki kayalık sahile vuran ve geri çekilen kıyı dalgası köpüğü (cove surf)
-      float inCoveX = smoothstep(0.195, 0.225, u) * (1.0 - smoothstep(0.34, 0.43, u));
-      float shoreDist = abs(v - (topB + 0.0055));
-      float surfBand = exp(-shoreDist * 210.0) * inCoveX;
-      float surfWave1 = pow(max(0.5 + 0.5 * sin(u * 42.0 - v * 130.0 + uTime * 2.15 + foamNoise * 3.2), 0.0001), 2.6);
-      float surfWave2 = pow(max(0.5 + 0.5 * sin(u * 26.0 - v * 95.0 + uTime * 1.55 - foamNoise * 2.4), 0.0001), 2.2);
-      float coveFoam = surfBand * mix(0.28, 0.95, max(surfWave1, surfWave2 * 0.8)) * smoothstep(0.32, 0.72, foamNoise + 0.22);
+      // 3) Sol koydaki kayalık sahile vuran ve dantel gibi dağılan kıyı köpüğü (cove surf)
+      float foamNoise = fbm(vec2(uv.x * 145.0 + uTime * 0.45, uv.y * 390.0 - uTime * 0.70));
+      float surge1 = pow(max(0.5 + 0.5 * sin(uv.x * 58.0 - uv.y * 198.0 + uTime * 2.55 + foamNoise * 3.6), 0.0001), 2.8);
+      float surge2 = pow(max(0.5 + 0.5 * sin(uv.x * 36.0 - uv.y * 140.0 + uTime * 1.75 - foamNoise * 2.6), 0.0001), 2.4);
+      float coveFoam = surfZone * (0.20 + 0.80 * max(surge1, surge2 * 0.82)) * smoothstep(0.26, 0.74, foamNoise);
+      // Fotoğrafın alacakaranlık pozlamasına uygun gerçek köpük tonu
+      vec3 surfRgb = mix(vec3(0.45, 0.53, 0.58), vec3(0.60, 0.68, 0.73), foamNoise);
+      waterCol = mix(waterCol, surfRgb, clamp(coveFoam * 0.74, 0.0, 0.78));
 
-      // 3) Açıkta duran küçük deniz kayalarının (u ~ 0.41..0.44, v ~ 0.547) etrafında hafif köpük halkası
-      float stackDist = length((vec2(u, v) - vec2(0.422, 0.547)) * vec2(1.0, 4.2));
-      float stackFoam = smoothstep(0.032, 0.008, stackDist) * (0.4 + 0.6 * sin(uTime * 2.3 + foamNoise * 4.0)) * 0.42 * rockGuard;
+      // 4) Açık denizde dikleşen dalga tepelerinde anlık oluşan ince rüzgar köpüğü benekleri
+      float whitecap = smoothstep(0.53, 0.78, hC * 0.58 + (foamNoise - 0.5) * 0.68) * distFade * edgeSafe;
+      waterCol = mix(waterCol, vec3(0.48, 0.56, 0.61), whitecap * 0.46);
 
-      float totalFoam = clamp(openFoam + coveFoam + stackFoam, 0.0, 0.90);
-      vec3 foamColor = mix(vec3(0.62, 0.73, 0.79), vec3(0.86, 0.93, 0.96), foamNoise);
-      waterCol = mix(waterCol, foamColor, totalFoam);
-
-      // Orijinal fotoğrafın sinematik karanlık atmosferiyle kusursuz harmanla
-      vec3 finalCol = mix(baseOrig, waterCol, mask * 0.92);
-      float outAlpha = mask;
-      gl_FragColor = vec4(finalCol * outAlpha, outAlpha);
+      vec3 outCol = clamp(waterCol, 0.0, 1.0);
+      gl_FragColor = vec4(outCol * waterMask, waterMask);
     }
   `;
 
@@ -308,60 +236,97 @@
 
   const uTimeLoc = gl.getUniformLocation(prog, 'uTime');
   const uTexLoc = gl.getUniformLocation(prog, 'uTex');
+  const uMaskLoc = gl.getUniformLocation(prog, 'uMask');
 
   function resize() {
     const rect = stage.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(512, Math.min(1536, Math.round((rect.width || 1024) * dpr)));
-    const h = w; // .hero-stage 1:1 kare oranındadır
-    if (canvas.width !== w || canvas.height !== h) {
+    const w = Math.max(768, Math.min(1600, Math.round((rect.width || 1024) * dpr)));
+    if (canvas.width !== w || canvas.height !== w) {
       canvas.width = w;
-      canvas.height = h;
-      gl.viewport(0, 0, w, h);
+      canvas.height = w;
+      gl.viewport(0, 0, w, w);
     }
   }
 
   let running = true;
+  let ready = false;
   let rafId = 0;
-  let t0 = performance.now();
+  const t0 = performance.now();
 
   function render(now) {
     rafId = 0;
-    if (!running || document.hidden) return;
-    const elapsed = (now - t0) * 0.001;
+    if (!ready || !running || document.hidden) return;
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1f(uTimeLoc, elapsed);
+    gl.uniform1f(uTimeLoc, (now - t0) * 0.001);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     rafId = requestAnimationFrame(render);
   }
 
   function startLoop() {
-    if (!rafId && running && !document.hidden) {
+    if (ready && !rafId && running && !document.hidden) {
       rafId = requestAnimationFrame(render);
     }
   }
 
-  const img = new Image();
-  img.decoding = 'async';
-  img.onload = function () {
-    const tex = gl.createTexture();
+  function isPow2(n) {
+    return (n & (n - 1)) === 0;
+  }
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = src;
+    });
+  }
+
+  Promise.all([
+    loadImage('images/hero-sedan.png'),
+    loadImage('images/hero-sea-mask.png')
+  ]).then(([heroImg, maskImg]) => {
+    // Unit 0: hero-sedan.png (1024x1024 mipmap destekli)
+    const texHero = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindTexture(gl.TEXTURE_2D, texHero);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, heroImg);
+    if (isPow2(heroImg.width) && isPow2(heroImg.height)) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    } else {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    }
+
+    // Unit 1: hero-sea-mask.png (512x512 piksel hassasiyetli su & kıyı maskesi)
+    const texMask = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, texMask);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskImg);
+
     gl.uniform1i(uTexLoc, 0);
+    gl.uniform1i(uMaskLoc, 1);
 
     stage.appendChild(canvas);
     stage.classList.add('webgl-sea-ready');
+    ready = true;
     resize();
     startLoop();
-  };
-  img.src = 'images/hero-sedan.png';
+  }).catch(() => {});
 
   window.addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', () => {
