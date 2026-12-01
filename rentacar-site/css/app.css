@@ -2753,181 +2753,517 @@ html[data-theme="light"] .pickup-pos-panel {
     border-color: rgba(15, 118, 110, 0.44);
 }
 
-/* ===== Blog & Yol Rehberi Bölümü (#blog) ===== */
+/* ===== Vellora Premium Blog (#blog — Borusan Otomotiv Premium Kiralama tarzı) ===== */
 .blog-sec {
-    padding: 92px 20px 98px;
-    background:
-        radial-gradient(ellipse 72% 280px at 50% 0%, rgba(56, 189, 248, 0.065), transparent 72%),
-        var(--bg);
+    padding: 0;
+    background: var(--bg);
     border-top: 1px solid var(--line);
-    text-align: center;
-}
-
-.blog-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 9px;
-    max-width: 980px;
-    margin: 0 auto 34px;
-}
-
-.blog-grid {
-    max-width: 1180px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-    gap: 22px;
     text-align: left;
 }
 
-.blog-card {
-    background: linear-gradient(180deg, #15171d 0%, #0d0f14 100%);
-    border: 1px solid var(--line);
-    border-radius: 22px;
+/* 1) Üst Tam Genişlikli Sinematik Blog Slider (Ana Sayfa Blog Slider) */
+.pblog-hero-slider {
+    position: relative;
+    width: 100%;
+    min-height: clamp(470px, 54vw, 560px);
+    background: #18222c;
     overflow: hidden;
     display: flex;
-    flex-direction: column;
-    transition: transform 0.3s ease, border-color 0.28s ease, box-shadow 0.3s ease;
+    align-items: stretch;
 }
 
-.blog-card:hover {
-    transform: translateY(-5px);
-    border-color: rgba(45, 212, 191, 0.44);
-    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.48);
-}
-
-.blog-media {
+.pblog-slides {
     position: relative;
-    aspect-ratio: 16 / 9.8;
-    background: #060709;
-    overflow: hidden;
-    cursor: pointer;
+    width: 100%;
+    min-height: inherit;
 }
 
-.blog-media img {
+.pblog-slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s;
+}
+
+.pblog-slide.active {
+    position: relative;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    z-index: 2;
+    width: 100%;
+    min-height: clamp(470px, 54vw, 560px);
+}
+
+.pblog-slide-bg {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 65%;
-    display: block;
-    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.blog-card:hover .blog-media img {
-    transform: scale(1.05);
-}
-
-.blog-media::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(6, 7, 9, 0.34) 0%, transparent 42%, rgba(10, 12, 16, 0.88) 100%);
+    object-position: center 55%;
+    filter: saturate(0.72) contrast(1.06) brightness(0.84);
+    transform: scale(1.01);
+    transition: transform 6.5s cubic-bezier(0.22, 1, 0.36, 1);
     pointer-events: none;
 }
 
-.blog-cat-pill {
+.pblog-slide.is-studio .pblog-slide-bg {
+    object-position: 76% 58%;
+    filter: saturate(0.82) contrast(1.08) brightness(0.92);
+}
+
+.pblog-slide.active .pblog-slide-bg {
+    transform: scale(1.055);
+}
+
+/* Borusan Premium Kiralama dumanlı arduvaz-gri sinematik katman */
+.pblog-slide::after {
+    content: "";
     position: absolute;
-    top: 12px;
-    left: 12px;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(22, 31, 41, 0.90) 0%, rgba(28, 39, 50, 0.78) 54%, rgba(32, 44, 56, 0.52) 100%),
+        linear-gradient(180deg, rgba(15, 22, 30, 0.44) 0%, rgba(22, 31, 41, 0.18) 50%, rgba(14, 20, 28, 0.68) 100%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.pblog-slide-inner {
+    position: relative;
     z-index: 2;
-    padding: 4px 11px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    color: #041311;
-}
-
-html[data-theme="light"] .blog-cat-pill {
-    color: #ffffff;
-}
-
-.blog-read-pill {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 2;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    background: rgba(8, 10, 14, 0.78);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #e2e8f0;
-}
-
-.blog-body {
-    padding: 18px 22px 22px;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 66px clamp(58px, 8.5vw, 118px) 78px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    flex: 1;
+    align-items: flex-start;
 }
 
-.blog-meta {
-    display: flex;
+.pblog-date {
+    margin: 0 0 6px;
+    font-size: 13.5px;
+    font-weight: 400;
+    letter-spacing: 0.2px;
+    color: rgba(241, 245, 249, 0.84);
+}
+
+.pblog-kicker {
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.15px;
+    color: #ffffff;
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 12px;
-    color: var(--muted);
+    gap: 8px;
 }
 
-.blog-body h3 {
-    font-size: 18.5px;
+.pblog-kicker-sep {
+    opacity: 0.55;
+}
+
+.pblog-kicker-cat {
+    font-weight: 400;
+    color: rgba(226, 232, 240, 0.86);
+}
+
+.pblog-title {
+    margin: 0 0 18px;
+    font-size: clamp(26px, 3.4vw, 44px);
     font-weight: 700;
-    line-height: 1.35;
-    color: var(--text);
+    line-height: 1.18;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+    max-width: 920px;
     cursor: pointer;
-    transition: color 0.2s ease;
 }
 
-.blog-body h3:hover {
-    color: var(--accent);
+.pblog-excerpt {
+    margin: 0 0 30px;
+    font-size: clamp(14.5px, 1.22vw, 17px);
+    line-height: 1.65;
+    color: rgba(241, 245, 249, 0.90);
+    max-width: 840px;
 }
 
-.blog-body p {
-    margin: 0;
-    font-size: 13.8px;
-    line-height: 1.6;
-    color: var(--muted);
-    flex: 1;
-}
-
-.blog-tags {
+.pblog-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    gap: 14px;
 }
 
-.blog-tag {
-    font-size: 11px;
-    padding: 3px 9px;
+/* Beyaz hap buton: "İçeriği Görüntüle >" */
+.pblog-btn-solid {
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #0b1320;
+    background: #ffffff;
+    border: 1px solid #ffffff;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--line);
-    color: #cbd5e1;
+    padding: 12px 24px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
 }
 
-.blog-foot {
-    margin-top: 4px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+.pblog-btn-solid svg {
+    transition: transform 0.22s ease;
+    flex-shrink: 0;
+}
+
+.pblog-btn-solid:hover {
+    background: #f1f5f9;
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
+.pblog-btn-solid:hover svg {
+    transform: translateX(3px);
+}
+
+/* Şeffaf beyaz çerçeveli hap buton: "Bloga Git" */
+.pblog-btn-outline {
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #ffffff;
+    background: transparent;
+    border: 1.2px solid rgba(255, 255, 255, 0.72);
+    border-radius: 999px;
+    padding: 12px 38px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+
+.pblog-btn-outline:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: #ffffff;
+    transform: translateY(-1px);
+}
+
+/* Sol / Sağ ince uzun yön okları */
+.pblog-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.82);
+    cursor: pointer;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    justify-content: center;
+    transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
 }
 
-.blog-author {
-    font-size: 12px;
+.pblog-arrow-prev {
+    left: clamp(8px, 1.8vw, 24px);
+}
+
+.pblog-arrow-next {
+    right: clamp(8px, 1.8vw, 24px);
+}
+
+.pblog-arrow:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.10);
+}
+
+.pblog-arrow-prev:hover {
+    transform: translateY(-50%) translateX(-2px);
+}
+
+.pblog-arrow-next:hover {
+    transform: translateY(-50%) translateX(2px);
+}
+
+/* Alt sayfalama noktaları */
+.pblog-dots {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pblog-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.36);
+    cursor: pointer;
+    transition: width 0.28s ease, background-color 0.25s ease;
+}
+
+.pblog-dot.active {
+    width: 28px;
+    background: #ffffff;
+}
+
+/* 2) /premium-blog Tarzı Üstten Çentikli (Notched) Vitrin ve Geniş Yuvarlatılmış Kartlar */
+.pblog-showcase-wrap {
+    --notch-fill: #1b2530;
+    background: linear-gradient(180deg, var(--notch-fill) 0%, #090c11 210px, var(--bg) 100%);
+    padding: 28px 20px 88px;
+}
+
+html[data-theme="light"] .pblog-showcase-wrap {
+    --notch-fill: #8594a3;
+    background: linear-gradient(180deg, var(--notch-fill) 0%, #9aa9b8 210px, var(--bg) 100%);
+}
+
+.pblog-notch-bar {
+    max-width: 1220px;
+    margin: 0 auto;
+    text-align: center;
+    position: relative;
+    z-index: 3;
+    height: 0;
+}
+
+.pblog-notch-title {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-width: min(340px, 66vw);
+    height: 50px;
+    padding: 0 38px 6px;
+    background: var(--notch-fill);
+    color: #f8fafc;
+    font-size: 20px;
     font-weight: 500;
-    color: var(--muted);
+    letter-spacing: 0.2px;
+    border-radius: 0 0 26px 26px;
+}
+
+/* Çentiğin sağ ve sol içbükey (concave) kulak kavisleri */
+.pblog-notch-title::before,
+.pblog-notch-title::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+}
+
+.pblog-notch-title::before {
+    left: -24px;
+    background: radial-gradient(circle at 0 100%, transparent 23.5px, var(--notch-fill) 24px);
+}
+
+.pblog-notch-title::after {
+    right: -24px;
+    background: radial-gradient(circle at 100% 100%, transparent 23.5px, var(--notch-fill) 24px);
+}
+
+.pblog-sheet {
+    max-width: 1220px;
+    margin: 0 auto;
+    background: #0e1218;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 28px;
+    padding: 68px clamp(18px, 3.6vw, 48px) 44px;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.46);
+}
+
+html[data-theme="light"] .pblog-sheet {
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.10);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
+}
+
+.pblog-sheet-head {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 28px;
+}
+
+.pblog-filter-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Geniş Yuvarlatılmış Sinematik Blog Kartları (/premium-blog kart anatomisi) */
+.pblog-banner-list {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.pblog-banner-card {
+    position: relative;
+    border-radius: 22px;
+    min-height: 332px;
+    overflow: hidden;
+    background: #1b2633;
+    display: flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.30);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+}
+
+.pblog-banner-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
+}
+
+.pblog-banner-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 56%;
+    filter: saturate(0.75) contrast(1.05) brightness(0.86);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.pblog-banner-card.is-studio .pblog-banner-img {
+    object-position: 78% 58%;
+}
+
+.pblog-banner-card:hover .pblog-banner-img {
+    transform: scale(1.04);
+}
+
+.pblog-banner-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(24, 36, 48, 0.90) 0%, rgba(30, 44, 58, 0.76) 58%, rgba(30, 44, 58, 0.48) 100%),
+        linear-gradient(180deg, rgba(16, 24, 34, 0.25) 0%, rgba(16, 24, 34, 0.58) 100%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.pblog-banner-content {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 850px;
+    padding: 40px clamp(24px, 5vw, 64px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.pblog-banner-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: rgba(241, 245, 249, 0.84);
+}
+
+.pblog-banner-badge {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #f8fafc;
+}
+
+.pblog-banner-content h3 {
+    margin: 0 0 14px;
+    font-size: clamp(21px, 2.5vw, 34px);
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: -0.35px;
+    color: #ffffff;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.pblog-banner-content h3:hover {
+    opacity: 0.88;
+}
+
+.pblog-banner-content p {
+    margin: 0 0 24px;
+    font-size: clamp(14px, 1.12vw, 16px);
+    line-height: 1.62;
+    color: rgba(241, 245, 249, 0.88);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.pblog-more-wrap {
+    margin-top: 28px;
+    display: flex;
+    justify-content: center;
+}
+
+.pblog-more-wrap[hidden] {
+    display: none;
+}
+
+.pblog-more-btn {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 12px 30px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.pblog-more-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(45, 212, 191, 0.08);
+}
+
+html[data-theme="light"] .pblog-more-btn {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.18);
+    color: #0f172a;
+}
+
+html[data-theme="light"] .pblog-more-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 /* Blog okuma modalı */
@@ -2939,10 +3275,10 @@ html[data-theme="light"] .blog-cat-pill {
 
 .blog-reader-hero {
     width: 100%;
-    max-height: 290px;
+    max-height: 310px;
     object-fit: cover;
-    object-position: center 64%;
-    border-radius: 15px;
+    object-position: center 60%;
+    border-radius: 16px;
     background: #060709;
     border: 1px solid var(--line);
 }
@@ -3000,8 +3336,31 @@ html[data-theme="light"] .blog-tips-box {
 
 @media (max-width: 780px) {
     .payment-methods,
-    .online-card-panel,
-    .blog-grid {
+    .online-card-panel {
         grid-template-columns: 1fr;
+    }
+
+    .pblog-slide-inner {
+        padding: 52px 46px 72px;
+    }
+
+    .pblog-arrow {
+        width: 38px;
+        height: 38px;
+    }
+
+    .pblog-notch-title {
+        min-width: 220px;
+        font-size: 17px;
+        height: 44px;
+    }
+
+    .pblog-notch-title::before,
+    .pblog-notch-title::after {
+        display: none;
+    }
+
+    .pblog-banner-card {
+        min-height: 290px;
     }
 }
