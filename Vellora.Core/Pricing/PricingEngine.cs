@@ -129,6 +129,9 @@ public sealed class PricingEngine
         IEnumerable<ExtraService> selectedExtras,
         bool isFirstCustomerBooking)
     {
+        if (category is null || category.DailyPrice <= 0)
+            throw new ValidationException("Araç sınıfı günlük fiyatı pozitif olmalıdır.");
+
         var days = (dropoff.Date - pickup.Date).Days;
         if (days < 1) throw new ValidationException("Teslim tarihi alış tarihinden sonra olmalıdır.");
         if (days > 60) throw new ValidationException("En fazla 60 gün kiralama yapılabilir.");
@@ -143,6 +146,9 @@ public sealed class PricingEngine
 
         foreach (var ex in selectedExtras.DistinctBy(e => e.Key))
         {
+            if (ex.Price < 0)
+                throw new ValidationException("Ek hizmet ücreti negatif olamaz.");
+
             ctx.ExtraLines.Add(new ExtraLineItem
             {
                 Key = ex.Key,
@@ -158,6 +164,12 @@ public sealed class PricingEngine
         {
             rule.Apply(ctx);
         }
+
+        var grossSubtotal = ctx.RentalBase + ctx.OnceExtrasTotal;
+        if (ctx.DiscountAmount < 0)
+            throw new ValidationException("İndirim tutarı negatif olamaz.");
+        if (ctx.DiscountAmount > grossSubtotal)
+            throw new ValidationException("İndirim tutarı toplam kiralama bedelini (%100'ü) aşamaz.");
 
         return new PriceQuote(
             Days: days,

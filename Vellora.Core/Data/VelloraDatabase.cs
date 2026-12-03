@@ -97,7 +97,7 @@ public sealed class VelloraDatabase
                   location_id  INTEGER NOT NULL REFERENCES locations(id),
                   plate        TEXT NOT NULL UNIQUE,
                   year         INTEGER NOT NULL,
-                  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','maintenance'))
+                  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','maintenance','passive'))
                 );
 
                 CREATE TABLE IF NOT EXISTS customers (
@@ -133,7 +133,7 @@ public sealed class VelloraDatabase
                   payment_method   TEXT NOT NULL DEFAULT 'online_card',
                   payment_status   TEXT NOT NULL DEFAULT 'paid',
                   card_last4       TEXT,
-                  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
+                  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled','completed')),
                   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
                   cancelled_at     TEXT,
                   CHECK (dropoff_date > pickup_date)

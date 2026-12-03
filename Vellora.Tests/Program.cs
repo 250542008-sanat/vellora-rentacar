@@ -32,13 +32,13 @@ try
     var db = new VelloraDatabase(tempDb);
     var svc = new RentalService(db);
 
-    Check("1. SQLite şema ve tohum verisi (7 sınıf, 15 model, 6 şube, 104 araç)", () =>
+    Check("1. SQLite şema ve tohum verisi (7 sınıf, 15 model, 9 şube, 149+ araç)", () =>
     {
         Assert(svc.Categories.GetAll().Count == 7, "7 sınıf olmalı");
         Assert(svc.Models.GetAll().Count == 15, "15 model olmalı");
-        Assert(svc.Locations.GetAll().Count == 6, "6 şube olmalı");
+        Assert(svc.Locations.GetAll().Count == 9, "9 şube olmalı");
         var vehicles = svc.Vehicles.GetAll();
-        Assert(vehicles.Count == 104, $"104 araç bekleniyordu, {vehicles.Count} bulundu");
+        Assert(vehicles.Count >= 149, $"En az 149 araç bekleniyordu, {vehicles.Count} bulundu");
         Assert(vehicles.All(v => v.Plate.StartsWith("23 VLR ")), "Tüm plakalar 23 VLR ile başlamalı");
     });
 

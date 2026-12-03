@@ -358,6 +358,7 @@
           [
             ['', 'Tüm rezervasyonlar'],
             ['active', 'Aktif'],
+            ['completed', 'Tamamlandı'],
             ['cancelled', 'İptal Edildi'],
             ['unpaid', 'Teslimatta POS Bekleyen']
           ].forEach(function (p) {
@@ -369,7 +370,8 @@
             ['', 'Tüm durumlar'],
             ['active', 'Müsait / Aktif'],
             ['rented', 'Bugün Kirada'],
-            ['maintenance', 'Bakımda']
+            ['maintenance', 'Bakımda'],
+            ['passive', 'Pasif']
           ].forEach(function (p) {
             var o = el('option', null, p[1]); o.value = p[0]; sf.appendChild(o);
           });
@@ -481,6 +483,7 @@
         if (activeTab === 'reservations') {
           var list = data.reservations.filter(function (r) {
             if (sf === 'active' && r.status !== 'active') return false;
+            if (sf === 'completed' && r.status !== 'completed') return false;
             if (sf === 'cancelled' && r.status !== 'cancelled') return false;
             if (sf === 'unpaid' && !(r.status === 'active' && r.payment_status !== 'paid')) return false;
             var hay = (r.code + ' ' + r.customer + ' ' + (r.phone || '') + ' ' + r.plate + ' ' + r.model + ' ' + r.location).toLocaleLowerCase('tr');
@@ -492,7 +495,9 @@
               var tr = el('tr');
               tr.appendChild(el('td', 'mono', r.code));
               var st = el('td');
-              st.appendChild(el('span', 'badge ' + (r.status === 'active' ? 'b-ok' : 'b-err'), r.status === 'active' ? 'Aktif' : 'İptal'));
+              var stCls = r.status === 'active' ? 'b-ok' : (r.status === 'completed' ? 'b-info' : 'b-err');
+              var stTxt = r.status === 'active' ? 'Aktif' : (r.status === 'completed' ? 'Tamamlandı' : 'İptal');
+              st.appendChild(el('span', 'badge ' + stCls, stTxt));
               tr.appendChild(st);
               var cu = el('td', null, r.customer);
               cu.appendChild(el('span', 'muted', r.phone || ''));
@@ -536,6 +541,16 @@
                 acts.appendChild(payBtn);
               }
               if (r.status === 'active') {
+                var compBtn = el('button', 'act ok', '✓ Tamamla');
+                compBtn.type = 'button';
+                compBtn.addEventListener('click', function () {
+                  compBtn.disabled = true;
+                  req('POST', '/api/admin/reservations/' + encodeURIComponent(r.code) + '/complete', {})
+                    .then(function () { showMsg(r.code + ' tamamlandı, araç müsait duruma döndü.', true); load(); })
+                    .catch(function (e) { compBtn.disabled = false; handleErr(e); });
+                });
+                acts.appendChild(compBtn);
+
                 var btn = el('button', 'act danger', 'İptal et');
                 btn.type = 'button';
                 btn.addEventListener('click', function () {
@@ -558,6 +573,7 @@
           var vlist = data.vehicles.filter(function (v) {
             if (lf && String(v.location_id) !== lf) return false;
             if (sf === 'maintenance' && v.status !== 'maintenance') return false;
+            if (sf === 'passive' && v.status !== 'passive') return false;
             if (sf === 'rented' && !v.rented_today) return false;
             if (sf === 'active' && (v.status !== 'active' || v.rented_today)) return false;
             var hay = (v.plate + ' ' + v.model + ' ' + v.category + ' ' + v.location + ' ' + v.color + ' ' + v.status).toLocaleLowerCase('tr');
@@ -581,6 +597,7 @@
               tr.appendChild(el('td', null, v.location));
               var st = el('td');
               if (v.status === 'maintenance') st.appendChild(el('span', 'badge b-warn', 'Bakımda'));
+              else if (v.status === 'passive') st.appendChild(el('span', 'badge b-err', 'Pasif'));
               else if (v.rented_today) st.appendChild(el('span', 'badge b-info', 'Bugün Kirada'));
               else st.appendChild(el('span', 'badge b-ok', 'Müsait'));
               tr.appendChild(st);
@@ -597,6 +614,18 @@
                   .catch(function (e) { btn.disabled = false; handleErr(e); });
               });
               acts.appendChild(btn);
+
+              if (v.status !== 'passive') {
+                var pasBtn = el('button', 'act', 'Pasife al');
+                pasBtn.type = 'button';
+                pasBtn.addEventListener('click', function () {
+                  pasBtn.disabled = true;
+                  req('POST', '/api/admin/vehicles/' + v.id + '/status', { status: 'passive' })
+                    .then(function () { showMsg(v.plate + ' pasif duruma alındı.', true); load(); })
+                    .catch(function (e) { pasBtn.disabled = false; handleErr(e); });
+                });
+                acts.appendChild(pasBtn);
+              }
 
               var delBtn = el('button', 'act danger', 'Sil');
               delBtn.type = 'button';

@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS vehicles (
   location_id  INTEGER NOT NULL REFERENCES locations(id),
   plate        TEXT NOT NULL UNIQUE,
   year         INTEGER NOT NULL,
-  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','maintenance'))
+  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','maintenance','passive'))
 );
 
 CREATE TABLE IF NOT EXISTS customers (
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS reservations (
   payment_method   TEXT NOT NULL DEFAULT 'online_card',
   payment_status   TEXT NOT NULL DEFAULT 'paid',
   card_last4       TEXT,
-  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
+  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled','completed')),
   created_at       TEXT NOT NULL DEFAULT (datetime('now')),
   cancelled_at     TEXT,
   CHECK (dropoff_date > pickup_date)
@@ -271,6 +271,85 @@ seed();
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
+  }
+})();
+
+/* Mevcut eski vellora.db dosyalarında vehicles/reservations CHECK kısıtlarını veri kayıpsız güncelle */
+(function ensureStatusConstraints() {
+  const vehSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='vehicles'").get() || {}).sql || '';
+  if (vehSql && !vehSql.includes("'passive'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      db.exec(`
+        CREATE TABLE vehicles_migrated (
+          id           INTEGER PRIMARY KEY,
+          model_id     INTEGER NOT NULL REFERENCES models(id),
+          location_id  INTEGER NOT NULL REFERENCES locations(id),
+          plate        TEXT NOT NULL UNIQUE,
+          year         INTEGER NOT NULL,
+          status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','maintenance','passive'))
+        );
+        INSERT INTO vehicles_migrated (id, model_id, location_id, plate, year, status)
+        SELECT id, model_id, location_id, plate, year, status FROM vehicles;
+        DROP TABLE vehicles;
+        ALTER TABLE vehicles_migrated RENAME TO vehicles;
+        CREATE INDEX IF NOT EXISTS idx_veh_model ON vehicles (model_id, location_id);
+      `);
+      db.exec('COMMIT;');
+    } catch (e) {
+      db.exec('ROLLBACK;');
+      throw e;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
+
+  const resSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='reservations'").get() || {}).sql || '';
+  if (resSql && !resSql.includes("'completed'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      db.exec(`
+        CREATE TABLE reservations_migrated (
+          id               INTEGER PRIMARY KEY,
+          code             TEXT NOT NULL UNIQUE,
+          customer_id      INTEGER NOT NULL REFERENCES customers(id),
+          customer_name    TEXT,
+          vehicle_id       INTEGER NOT NULL REFERENCES vehicles(id),
+          pickup_date      TEXT NOT NULL,
+          dropoff_date     TEXT NOT NULL,
+          days             INTEGER NOT NULL,
+          daily_rate       INTEGER NOT NULL,
+          extras_total     INTEGER NOT NULL,
+          discount         INTEGER NOT NULL,
+          total            INTEGER NOT NULL,
+          delivery_address TEXT,
+          payment_method   TEXT NOT NULL DEFAULT 'online_card',
+          payment_status   TEXT NOT NULL DEFAULT 'paid',
+          card_last4       TEXT,
+          status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled','completed')),
+          created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+          cancelled_at     TEXT,
+          CHECK (dropoff_date > pickup_date)
+        );
+        INSERT INTO reservations_migrated
+          (id, code, customer_id, customer_name, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address, payment_method, payment_status, card_last4, status, created_at, cancelled_at)
+        SELECT
+          id, code, customer_id, customer_name, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address, payment_method, payment_status, card_last4, status, created_at, cancelled_at
+        FROM reservations;
+        DROP TABLE reservations;
+        ALTER TABLE reservations_migrated RENAME TO reservations;
+        CREATE INDEX IF NOT EXISTS idx_res_vehicle ON reservations (vehicle_id, status, pickup_date, dropoff_date);
+        CREATE INDEX IF NOT EXISTS idx_res_customer ON reservations (customer_id);
+      `);
+      db.exec('COMMIT;');
+    } catch (e) {
+      db.exec('ROLLBACK;');
+      throw e;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
   }
 })();
 

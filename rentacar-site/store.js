@@ -16,11 +16,21 @@ class ApiError extends Error {
 /* ---------------- Yardımcılar ---------------- */
 const DAY_MS = 86400000;
 const WEEKEND_DISCOUNT = 0.15;
+const LONG_TERM_DISCOUNT = 0.10;
+const VAT_RATE = 0.20;
+const LATE_PENALTY_MULTIPLIER = 1.5;
 const MAX_DAYS = 60;
 const PICKUP_HOUR = 10;          // alış saati
 const FREE_CANCEL_HOURS = 24;    // alıştan en geç 24 saat önce ücretsiz iptal
 
-const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z'));
+const asStr = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+
+function isDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 const dayNum = (s) => Date.parse(s + 'T00:00:00Z') / DAY_MS;
 
 function todayStr() {
@@ -30,10 +40,35 @@ function todayStr() {
 }
 
 function normPhone(p) {
-  let d = String(p || '').replace(/\D/g, '');
+  if (p !== undefined && p !== null && typeof p !== 'string' && typeof p !== 'number') return null;
+  let d = asStr(p).replace(/\D/g, '');
   if (d.startsWith('90') && d.length === 12) d = d.slice(2);
   if (d.length === 10) d = '0' + d;
   return /^05\d{9}$/.test(d) ? d : null;
+}
+
+function isValidFullName(name) {
+  if (!name || name.length < 5 || name.length > 80) return false;
+  if (/[^ \p{L}0-9\-'.]/u.test(name)) return false;
+  const parts = name.split(' ').filter(Boolean);
+  if (parts.length < 2) return false;
+  const alphaWords = parts.filter((w) => /^[\p{L}]{2,}(?:[-'.][\p{L}]+)*$/u.test(w));
+  return alphaWords.length >= 2;
+}
+
+function isValidEmail(email) {
+  return email.length <= 254 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(email);
+}
+
+function isValidTcKimlik(raw) {
+  const s = asStr(raw).trim();
+  if (!/^[1-9]\d{10}$/.test(s)) return false;
+  const d = s.split('').map(Number);
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8];
+  const even = d[1] + d[3] + d[5] + d[7];
+  const d10 = ((odd * 7 - even) % 10 + 10) % 10;
+  const d11 = (odd + even + d[9]) % 10;
+  return d[9] === d10 && d[10] === d11;
 }
 
 function checkDates(pickup, dropoff) {
@@ -124,9 +159,20 @@ function availability({ location, pickup, dropoff }) {
 }
 
 /* ---------------- Fiyat teklifi ---------------- */
-function quote({ category, model, pickup, dropoff, extras, phone }) {
+function parseStrictNumber(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+  if (typeof val === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(val)) {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : NaN;
+  }
+  return NaN;
+}
+
+function quote(opts) {
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) throw new ApiError(400, 'Geçersiz fiyat teklifi isteği.');
+  const { category, model, pickup, dropoff, extras, phone, discount_percent, discount_amount, late_days } = opts;
   const days = checkDates(pickup, dropoff);
-  const cat = db.prepare('SELECT * FROM categories WHERE slug = ?').get(String(category || ''));
+  const cat = db.prepare('SELECT * FROM categories WHERE slug = ?').get(asStr(category));
   if (!cat) throw new ApiError(400, 'Araç sınıfı bulunamadı.');
   let modelId = 0;
   if (model) {
@@ -135,7 +181,7 @@ function quote({ category, model, pickup, dropoff, extras, phone }) {
     modelId = mo.id;
   }
 
-  const keys = Array.from(new Set(Array.isArray(extras) ? extras.map(String) : []));
+  const keys = Array.from(new Set(Array.isArray(extras) ? extras.map(asStr) : []));
   const all = getExtras();
   const chosen = keys.map((k) => {
     const e = all.find((x) => x.key === k);
@@ -143,12 +189,12 @@ function quote({ category, model, pickup, dropoff, extras, phone }) {
     return e;
   });
 
-  // İlk rezervasyonda ek sürücü ücretsiz (telefon numarasına göre)
+  // İlk aktif/tamamlanmış rezervasyonda ek sürücü ücretsiz (iptal edilmiş rezervasyonlar hakkı yakmaz)
   let firstFree = false;
   const np = normPhone(phone);
   if (np) {
     const c = db.prepare('SELECT id FROM customers WHERE phone = ?').get(np);
-    firstFree = !c || !db.prepare('SELECT 1 FROM reservations WHERE customer_id = ?').get(c.id);
+    firstFree = !c || !db.prepare("SELECT 1 FROM reservations WHERE customer_id = ? AND status != 'cancelled'").get(c.id);
   }
 
   let dayExtraUnits = 0, dayExtraTotal = 0, onceTotal = 0;
@@ -161,15 +207,53 @@ function quote({ category, model, pickup, dropoff, extras, phone }) {
   });
 
   const rentalBase = days * cat.daily_price + dayExtraTotal;
+  const grossSubtotal = rentalBase + onceTotal;
   const weekend = [0, 6].includes(new Date(pickup + 'T00:00:00Z').getUTCDay());
-  const discount = weekend ? Math.round(rentalBase * WEEKEND_DISCOUNT) : 0;
-  const total = rentalBase + onceTotal - discount;
+  const longTerm = !weekend && days >= 7;
+  let discount = weekend
+    ? Math.round(rentalBase * WEEKEND_DISCOUNT)
+    : (longTerm ? Math.round(rentalBase * LONG_TERM_DISCOUNT) : 0);
+
+  if (discount_percent !== undefined && discount_percent !== null && discount_percent !== '') {
+    const pct = parseStrictNumber(discount_percent);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      throw new ApiError(400, 'İndirim yüzdesi 0 ile 100 arasında olmalıdır.');
+    }
+    discount = Math.round(rentalBase * (pct / 100));
+  }
+
+  if (discount_amount !== undefined && discount_amount !== null && discount_amount !== '') {
+    const amt = parseStrictNumber(discount_amount);
+    if (!Number.isFinite(amt) || amt < 0 || amt > grossSubtotal - discount) {
+      throw new ApiError(400, 'Sabit indirim tutarı negatif olamaz ve toplam kiralama bedelini aşamaz.');
+    }
+    discount += Math.round(amt);
+  }
+
+  let lateDays = 0;
+  if (late_days !== undefined && late_days !== null && late_days !== '') {
+    const ld = parseStrictNumber(late_days);
+    if (!Number.isInteger(ld) || ld < 0 || ld > MAX_DAYS) {
+      throw new ApiError(400, 'Geç teslim günü 0 ile ' + MAX_DAYS + ' arasında tam sayı olmalıdır.');
+    }
+    lateDays = ld;
+  }
+  const latePenalty = lateDays * Math.round(cat.daily_price * LATE_PENALTY_MULTIPLIER);
+
+  const total = grossSubtotal - discount + latePenalty;
+  if (total < 0) throw new ApiError(400, 'Toplam tutar negatif olamaz.');
+
+  const subtotalExclVat = Math.round(total / (1 + VAT_RATE));
+  const vatAmount = total - subtotalExclVat;
 
   return {
     days, category: cat.slug, category_name: cat.name, model_id: modelId,
     daily_rate: cat.daily_price, daily_total: cat.daily_price + dayExtraUnits,
     lines, extras_total: dayExtraTotal + onceTotal,
-    weekend, discount, first_free: firstFree && chosen.some((e) => e.key === 'driver'), total
+    weekend, long_term: longTerm, discount,
+    late_days: lateDays, late_penalty: latePenalty,
+    vat_rate: VAT_RATE, subtotal_excl_vat: subtotalExclVat, vat_amount: vatAmount,
+    first_free: firstFree && chosen.some((e) => e.key === 'driver'), total
   };
 }
 
@@ -222,7 +306,7 @@ function view(row, admin) {
 
 function validatePayment(b) {
   if (!b.payment_method) {
-    return { method: 'online_card', status: 'paid', last4: null };
+    return { method: 'pay_at_pickup', status: 'pay_at_pickup', last4: null };
   }
   if (b.payment_method === 'pay_at_pickup') {
     return { method: 'pay_at_pickup', status: 'pay_at_pickup', last4: null };
@@ -230,14 +314,14 @@ function validatePayment(b) {
   if (b.payment_method !== 'online_card') {
     throw new ApiError(400, 'Geçersiz ödeme yöntemi.');
   }
-  const holder = String(b.card_holder || '').trim();
-  const digits = String(b.card_number || '').replace(/\D/g, '');
-  const exp = String(b.card_expiry || '').trim();
-  const cvv = String(b.card_cvv || '').replace(/\D/g, '');
-  if (holder.split(/\s+/).length < 2 || holder.length < 5) {
+  const holder = asStr(b.card_holder).trim().replace(/\s+/g, ' ');
+  const digits = asStr(b.card_number).replace(/\D/g, '');
+  const exp = asStr(b.card_expiry).trim();
+  const cvv = asStr(b.card_cvv).replace(/\D/g, '');
+  if (!isValidFullName(holder)) {
     throw new ApiError(400, 'Kart üzerindeki ad ve soyadı girin.');
   }
-  if (!/^\d{16}$/.test(digits)) {
+  if (!/^\d{16}$/.test(digits) || /^0+$/.test(digits)) {
     throw new ApiError(400, 'Geçerli 16 haneli kart numarası girin.');
   }
   const em = exp.match(/^(0[1-9]|1[0-2])\s*\/\s*(\d{2})$/);
@@ -257,19 +341,46 @@ function validatePayment(b) {
 }
 
 function createReservation(b) {
-  const name = String(b.fullname || '').trim().replace(/\s+/g, ' ');
-  if (name.split(' ').length < 2 || name.length < 5) throw new ApiError(400, 'Lütfen ad ve soyadınızı girin.');
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw new ApiError(400, 'Geçersiz rezervasyon isteği.');
+  if (b.fullname !== undefined && typeof b.fullname !== 'string') throw new ApiError(400, 'Lütfen ad ve soyadınızı girin.');
+  const name = asStr(b.fullname).trim().replace(/\s+/g, ' ');
+  if (!isValidFullName(name)) throw new ApiError(400, 'Lütfen geçerli ad ve soyadınızı girin.');
   const phone = normPhone(b.phone);
   if (!phone) throw new ApiError(400, 'Geçerli bir cep telefonu girin (05xx xxx xx xx).');
-  const email = String(b.email || '').trim();
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, 'E-posta adresi geçersiz.');
+  const email = asStr(b.email).trim();
+  if (email && !isValidEmail(email)) throw new ApiError(400, 'E-posta adresi geçersiz.');
+
+  if (b.tc_no !== undefined && b.tc_no !== null && asStr(b.tc_no).trim() !== '') {
+    if (!isValidTcKimlik(b.tc_no)) throw new ApiError(400, 'Geçerli 11 haneli TC Kimlik numarası girin.');
+  }
+  if (b.license_no !== undefined && b.license_no !== null && asStr(b.license_no).trim() !== '') {
+    if (!/^[A-Za-z0-9-]{5,20}$/.test(asStr(b.license_no).trim())) {
+      throw new ApiError(400, 'Geçerli bir sürücü belgesi (ehliyet) numarası girin.');
+    }
+  }
+  if (b.driver_age !== undefined && b.driver_age !== null && b.driver_age !== '') {
+    const age = parseStrictNumber(b.driver_age);
+    if (!Number.isInteger(age) || age < 21 || age > 90) {
+      throw new ApiError(400, 'Sürücü yaşı en az 21 olmalıdır.');
+    }
+  }
+  if (b.license_years !== undefined && b.license_years !== null && b.license_years !== '') {
+    const yrs = parseStrictNumber(b.license_years);
+    if (!Number.isFinite(yrs) || yrs < 2 || yrs > 70) {
+      throw new ApiError(400, 'En az 2 yıllık geçerli ehliyet süresi gereklidir.');
+    }
+  }
+
   const loc = db.prepare('SELECT * FROM locations WHERE id = ?').get(Number(b.location));
   if (!loc) throw new ApiError(400, 'Teslim noktası seçin.');
   const pay = validatePayment(b);
 
-  const q = quote({ category: b.category, model: b.model, pickup: b.pickup, dropoff: b.dropoff, extras: b.extras, phone });
+  const q = quote({
+    category: b.category, model: b.model, pickup: b.pickup, dropoff: b.dropoff, extras: b.extras, phone,
+    discount_percent: b.discount_percent, discount_amount: b.discount_amount, late_days: b.late_days
+  });
   const keys = q.lines.map((l) => l.key);
-  const address = String(b.address || '').trim();
+  const address = asStr(b.address).trim();
   if (keys.includes('delivery') && address.length < 8) throw new ApiError(400, 'Adrese teslimat için açık adresinizi yazın.');
 
   db.exec('BEGIN IMMEDIATE');
@@ -308,12 +419,14 @@ function createReservation(b) {
 
 function findByCode(code, phone) {
   const np = normPhone(phone);
-  if (!np || !code) return null;
-  return db.prepare(RES_SELECT + ' WHERE r.code = ? AND c.phone = ?').get(String(code).trim().toUpperCase(), np) || null;
+  const cd = asStr(code).trim();
+  if (!np || !cd) return null;
+  return db.prepare(RES_SELECT + ' WHERE r.code = ? AND c.phone = ?').get(cd.toUpperCase(), np) || null;
 }
 
-function lookup({ code, phone }) {
-  const row = findByCode(code, phone);
+function lookup(opts) {
+  if (!opts || typeof opts !== 'object') throw new ApiError(400, 'Geçersiz sorgu isteği.');
+  const row = findByCode(opts.code, opts.phone);
   if (!row) throw new ApiError(404, 'Bu kod ve telefon numarasıyla eşleşen rezervasyon bulunamadı.');
   return view(row);
 }
@@ -324,12 +437,15 @@ function mine(items) {
     .sort((a, b) => (a.pickup < b.pickup ? 1 : -1));
 }
 
-function cancel({ code, phone }, force) {
+function cancel(opts, force) {
+  if (!opts || typeof opts !== 'object') throw new ApiError(400, 'Geçersiz iptal isteği.');
+  const { code, phone } = opts;
   const row = force
-    ? db.prepare(RES_SELECT + ' WHERE r.code = ?').get(String(code || '').toUpperCase())
+    ? db.prepare(RES_SELECT + ' WHERE r.code = ?').get(asStr(code).trim().toUpperCase())
     : findByCode(code, phone);
   if (!row) throw new ApiError(404, 'Rezervasyon bulunamadı.');
   if (row.status === 'cancelled') throw new ApiError(409, 'Bu rezervasyon zaten iptal edilmiş.');
+  if (row.status === 'completed') throw new ApiError(409, 'Tamamlanmış rezervasyon iptal edilemez.');
   if (!force && Date.now() > cancelDeadline(row.pickup_date).getTime()) {
     throw new ApiError(409, 'Ücretsiz iptal süresi (alıştan ' + FREE_CANCEL_HOURS + ' saat önce) geçti. Lütfen 0850 000 00 00 ile iletişime geçin.');
   }
@@ -337,11 +453,21 @@ function cancel({ code, phone }, force) {
   return view(db.prepare(RES_SELECT + ' WHERE r.id = ?').get(row.id), force);
 }
 
+function completeReservation(code) {
+  const row = db.prepare(RES_SELECT + ' WHERE r.code = ?').get(asStr(code).trim().toUpperCase());
+  if (!row) throw new ApiError(404, 'Rezervasyon bulunamadı.');
+  if (row.status === 'cancelled') throw new ApiError(409, 'İptal edilmiş rezervasyon tamamlanamaz.');
+  if (row.status === 'completed') throw new ApiError(409, 'Bu rezervasyon zaten tamamlanmış.');
+  db.prepare("UPDATE reservations SET status = 'completed' WHERE id = ?").run(row.id);
+  return view(db.prepare(RES_SELECT + ' WHERE r.id = ?').get(row.id), true);
+}
+
 /* ---------------- Destek mesajları ---------------- */
 function addMessage(b) {
-  const name = String(b.name || '').trim();
+  if (!b || typeof b !== 'object') throw new ApiError(400, 'Geçersiz mesaj isteği.');
+  const name = asStr(b.name).trim();
   const phone = normPhone(b.phone);
-  const message = String(b.message || '').trim();
+  const message = asStr(b.message).trim();
   if (name.length < 2) throw new ApiError(400, 'Adınızı yazın.');
   if (!phone) throw new ApiError(400, 'Geçerli bir cep telefonu girin.');
   if (message.length < 5) throw new ApiError(400, 'Mesajınız en az 5 karakter olmalı.');
@@ -393,10 +519,11 @@ function adminOverview() {
     stats: {
       vehicles: one('SELECT COUNT(*) AS n FROM vehicles'),
       maintenance: one("SELECT COUNT(*) AS n FROM vehicles WHERE status = 'maintenance'"),
+      passive: one("SELECT COUNT(*) AS n FROM vehicles WHERE status = 'passive'"),
       rentedToday: vehicles.filter((v) => v.rented_today).length,
       customers: one('SELECT COUNT(*) AS n FROM customers'),
       activeReservations: one("SELECT COUNT(*) AS n FROM reservations WHERE status = 'active'"),
-      revenue: one("SELECT COALESCE(SUM(total), 0) AS n FROM reservations WHERE status = 'active'"),
+      revenue: one("SELECT COALESCE(SUM(total), 0) AS n FROM reservations WHERE status IN ('active', 'completed')"),
       messages: one('SELECT COUNT(*) AS n FROM messages'),
       locations: locations.length
     },
@@ -408,10 +535,25 @@ function adminOverview() {
 }
 
 function setVehicleStatus(id, status) {
-  if (!['active', 'maintenance'].includes(status)) throw new ApiError(400, 'Geçersiz durum.');
-  const r = db.prepare('UPDATE vehicles SET status = ? WHERE id = ?').run(status, Number(id));
-  if (!r.changes) throw new ApiError(404, 'Araç bulunamadı.');
-  return { ok: true };
+  if (!['active', 'maintenance', 'passive'].includes(status)) throw new ApiError(400, 'Geçersiz durum.');
+  const vid = Number(id);
+  if (!Number.isInteger(vid) || vid <= 0) throw new ApiError(404, 'Araç bulunamadı.');
+  const veh = db.prepare('SELECT id FROM vehicles WHERE id = ?').get(vid);
+  if (!veh) throw new ApiError(404, 'Araç bulunamadı.');
+
+  if (status !== 'active') {
+    const today = todayStr();
+    const rentedNow = db.prepare(
+      `SELECT 1 FROM reservations
+       WHERE vehicle_id = ? AND status = 'active' AND pickup_date <= ? AND dropoff_date > ?`
+    ).get(vid, today, today);
+    if (rentedNow) {
+      throw new ApiError(409, 'Araç şu anda aktif kirada (müşteride) olduğu için bakıma veya pasife alınamaz.');
+    }
+  }
+
+  db.prepare('UPDATE vehicles SET status = ? WHERE id = ?').run(status, vid);
+  return { ok: true, status };
 }
 
 function saveModelImage(dataUrl) {
@@ -464,10 +606,15 @@ function deleteVehicle(id) {
 }
 
 function normalizeTrPlate(raw) {
-  const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (raw !== undefined && raw !== null && typeof raw !== 'string') return null;
+  const cleaned = asStr(raw).trim().toUpperCase().replace(/\s+/g, ' ');
   const compact = cleaned.replace(/\s+/g, '');
   const m = compact.match(/^([0-9]{2})([A-Z]{1,3})([0-9]{2,4})$/);
-  return m ? `${m[1]} ${m[2]} ${m[3]}` : null;
+  if (!m) return null;
+  const prov = Number(m[1]);
+  const serial = Number(m[3]);
+  if (prov < 1 || prov > 81 || serial <= 0) return null;
+  return `${m[1]} ${m[2]} ${m[3]}`;
 }
 
 function addVehicle(b) {
@@ -522,8 +669,9 @@ function addVehicle(b) {
 }
 
 function updateCategoryPrice(id, dailyPrice) {
-  const price = Math.round(Number(dailyPrice));
-  if (!Number.isFinite(price) || price < 100 || price > 50000) throw new ApiError(400, 'Günlük fiyat 100 ₺ ile 50.000 ₺ arasında olmalı.');
+  const parsed = parseStrictNumber(dailyPrice);
+  const price = Math.round(parsed);
+  if (!Number.isFinite(parsed) || price < 100 || price > 50000) throw new ApiError(400, 'Günlük fiyat 100 ₺ ile 50.000 ₺ arasında olmalı.');
   const r = db.prepare('UPDATE categories SET daily_price = ? WHERE id = ?').run(price, Number(id));
   if (!r.changes) throw new ApiError(404, 'Araç sınıfı bulunamadı.');
   return { ok: true, daily_price: price };
@@ -604,7 +752,7 @@ function chatKnowledge() {
 
 module.exports = {
   ApiError, bootstrap, getCategories, getModels, getLocations, getExtras, availability, quote,
-  createReservation, lookup, mine, cancel, addMessage, addChatLog, adminOverview, setVehicleStatus,
+  createReservation, lookup, mine, cancel, completeReservation, addMessage, addChatLog, adminOverview, setVehicleStatus,
   addVehicle, deleteVehicle, addLocation, deleteLocation, markReservationPaid, updateCategoryPrice, deleteMessage, chatKnowledge,
-  FREE_CANCEL_HOURS, WEEKEND_DISCOUNT
+  FREE_CANCEL_HOURS, WEEKEND_DISCOUNT, LONG_TERM_DISCOUNT, VAT_RATE
 };

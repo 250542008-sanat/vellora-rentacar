@@ -39,7 +39,8 @@ const ADMIN_PASS = process.env.ADMIN_PASS || 'vellora2025';
 const SESSION_TTL = 8 * 3600 * 1000;
 const sessions = new Map(); // token -> { user, exp }
 
-const sha256 = (s) => crypto.createHash('sha256').update(String(s || '')).digest();
+const safeStr = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+const sha256 = (s) => crypto.createHash('sha256').update(safeStr(s)).digest();
 const safeEq = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
 
 function parseCookie(req, name) {
@@ -47,7 +48,13 @@ function parseCookie(req, name) {
   for (const part of raw.split(';')) {
     const i = part.indexOf('=');
     if (i < 0) continue;
-    if (part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+    if (part.slice(0, i).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(i + 1).trim());
+      } catch {
+        return '';
+      }
+    }
   }
   return '';
 }
@@ -95,7 +102,7 @@ const MIME = {
 };
 const PUBLIC_TOP = new Set(['index.html', 'admin.html', 'css', 'js', 'images']);
 
-/* ---- Basit hız sınırı: IP + kova başına dakikada N istek ---- */
+/* ---- Basit hız sınırı: IP + kova başına dakikada N istek (otomatik bellek temizliği ile) ---- */
 const hits = new Map();
 function limited(ip, bucket, max) {
   const key = bucket + '|' + ip;
@@ -106,8 +113,31 @@ function limited(ip, bucket, max) {
   return arr.length > max;
 }
 
+const cleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [k, arr] of hits.entries()) {
+    const fresh = arr.filter((t) => now - t < 60000);
+    if (fresh.length) hits.set(k, fresh);
+    else hits.delete(k);
+  }
+  for (const [tok, s] of sessions.entries()) {
+    if (!s || s.exp < now) sessions.delete(tok);
+  }
+}, 5 * 60 * 1000);
+if (cleanupTimer.unref) cleanupTimer.unref();
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin'
+};
+
+function isHttps(req) {
+  return Boolean((req.socket && req.socket.encrypted) || req.headers['x-forwarded-proto'] === 'https');
+}
+
 function sendJson(res, code, obj, extraHeaders) {
-  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extraHeaders || {}));
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, SECURITY_HEADERS, extraHeaders || {}));
   res.end(JSON.stringify(obj));
 }
 
@@ -120,7 +150,15 @@ function readJson(req, limit = 20000) {
     });
     req.on('end', () => {
       if (!data) return resolve({});
-      try { resolve(JSON.parse(data)); } catch (e) { reject(new ApiError(400, 'Geçersiz istek.')); }
+      try {
+        const parsed = JSON.parse(data);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return reject(new ApiError(400, 'Geçersiz JSON istek gövdesi.'));
+        }
+        resolve(parsed);
+      } catch (e) {
+        reject(new ApiError(400, 'Geçersiz istek.'));
+      }
     });
     req.on('error', reject);
   });
@@ -196,15 +234,17 @@ async function handleApi(req, res, url) {
       }
       const token = crypto.randomBytes(32).toString('hex');
       sessions.set(token, { user: ADMIN_USER, exp: Date.now() + SESSION_TTL });
+      const secFlag = isHttps(req) ? '; Secure' : '';
       return sendJson(res, 200, { ok: true, user: ADMIN_USER }, {
-        'Set-Cookie': `vellora_admin=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(SESSION_TTL / 1000)}`
+        'Set-Cookie': `vellora_admin=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secFlag}`
       });
     }
     if (m === 'POST' && p === '/api/admin/logout') {
       const a = currentAdmin(req);
       if (a) sessions.delete(a.token);
+      const secFlag = isHttps(req) ? '; Secure' : '';
       return sendJson(res, 200, { ok: true }, {
-        'Set-Cookie': 'vellora_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+        'Set-Cookie': `vellora_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secFlag}`
       });
     }
 
@@ -235,6 +275,9 @@ async function handleApi(req, res, url) {
     if (m === 'POST' && (mm = p.match(/^\/api\/admin\/reservations\/([A-Za-z0-9-]+)\/pay$/))) {
       return sendJson(res, 200, store.markReservationPaid(mm[1]));
     }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/reservations\/([A-Za-z0-9-]+)\/complete$/))) {
+      return sendJson(res, 200, store.completeReservation(mm[1]));
+    }
     if (m === 'POST' && (mm = p.match(/^\/api\/admin\/reservations\/([A-Za-z0-9-]+)\/cancel$/))) {
       return sendJson(res, 200, store.cancel({ code: mm[1] }, true));
     }
@@ -242,7 +285,10 @@ async function handleApi(req, res, url) {
   }
 
   if (m === 'POST') {
-    if (limited(ip, p === '/api/chat' ? 'chat' : 'write', p === '/api/chat' ? 20 : 40)) {
+    const isReadPost = p === '/api/quote' || p === '/api/reservations/mine' || p === '/api/reservations/lookup';
+    const bucket = p === '/api/chat' ? 'chat' : (isReadPost ? 'read_post' : 'write');
+    const maxReq = p === '/api/chat' ? 20 : (isReadPost ? 180 : 60);
+    if (limited(ip, bucket, maxReq)) {
       throw new ApiError(429, 'Çok fazla istek, lütfen biraz bekleyin.');
     }
     if (p === '/api/chat') return handleChat(req, res);
@@ -276,7 +322,7 @@ function serveStatic(req, res, url, adminOnly) {
   }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end('Bulunamadı'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, Object.assign({ 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }, SECURITY_HEADERS));
     res.end(buf);
   });
 }
@@ -284,7 +330,7 @@ function serveStatic(req, res, url, adminOnly) {
 function startServer(opts) {
   opts = opts || {};
   const adminOnly = Boolean(opts.adminOnly);
-  const port = Number(opts.port) || PORT;
+  const port = opts.port !== undefined && opts.port !== null ? Number(opts.port) : PORT;
   const host = opts.host || HOST;
 
   return http.createServer((req, res) => {

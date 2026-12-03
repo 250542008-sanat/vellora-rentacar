@@ -446,7 +446,7 @@ public sealed class RentalService
             SELECT EXISTS (
                 SELECT 1 FROM reservations r
                 JOIN customers c ON c.id = r.customer_id
-                WHERE c.phone = $p
+                WHERE c.phone = $p AND r.status != 'cancelled'
             );
             """;
         cmd.Parameters.AddWithValue("$p", np);

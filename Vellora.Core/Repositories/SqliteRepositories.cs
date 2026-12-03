@@ -328,6 +328,23 @@ public sealed class VehicleRepository : IRepository<Vehicle>
     {
         entity.Validate();
         using var conn = _db.OpenConnection();
+
+        if (entity.Status == VehicleStatus.Maintenance)
+        {
+            using var chk = conn.CreateCommand();
+            chk.CommandText = """
+                SELECT EXISTS (
+                    SELECT 1 FROM reservations
+                    WHERE vehicle_id = $id AND status = 'active'
+                      AND pickup_date <= $today AND dropoff_date > $today
+                );
+                """;
+            chk.Parameters.AddWithValue("$id", entity.Id);
+            chk.Parameters.AddWithValue("$today", DateTime.Today.ToString("yyyy-MM-dd"));
+            if (Convert.ToInt32(chk.ExecuteScalar()) == 1)
+                throw new ConflictException("Bugün müşteride kirada olan araç bakıma alınamaz.");
+        }
+
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             UPDATE vehicles
