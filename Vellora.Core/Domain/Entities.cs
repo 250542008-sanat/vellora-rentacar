@@ -155,11 +155,21 @@ public sealed class Vehicle : BaseEntity
         return m.Success ? $"{m.Groups[1].Value} {m.Groups[2].Value} {m.Groups[3].Value}" : cleaned;
     }
 
+    public static bool IsValidTurkishPlate(string? plate)
+    {
+        if (string.IsNullOrWhiteSpace(plate)) return false;
+        var m = Regex.Match(plate.Trim(), @"^([0-9]{2})\s([A-Z]{1,3})\s([0-9]{2,4})$");
+        if (!m.Success) return false;
+        int prov = int.Parse(m.Groups[1].Value);
+        int serial = int.Parse(m.Groups[3].Value);
+        return prov >= 1 && prov <= 81 && serial > 0;
+    }
+
     public override void Validate()
     {
         if (ModelId <= 0) throw new ValidationException("Araç modeli seçilmelidir.");
         if (LocationId <= 0) throw new ValidationException("Teslim noktası seçilmelidir.");
-        if (!PlateRegex.IsMatch(Plate))
+        if (!PlateRegex.IsMatch(Plate) || !IsValidTurkishPlate(Plate))
             throw new ValidationException("Geçerli bir Türkiye plakası girin (örn. 23 VLR 101).");
         if (Year < 2018 || Year > 2027)
             throw new ValidationException("Model yılı 2018–2027 arasında olmalıdır.");
@@ -205,13 +215,17 @@ public sealed class Customer : BaseEntity
         return Regex.IsMatch(digits, @"^05\d{9}$") ? digits : null;
     }
 
+    private static readonly Regex NameWordRegex = new(@"^[\p{L}]+(?:[-'\.][\p{L}]+)*$", RegexOptions.Compiled);
+    private static readonly Regex StrictEmailRegex = new(@"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$", RegexOptions.Compiled);
+
     public override void Validate()
     {
-        if (FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2 || FullName.Length < 5)
+        var words = FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length < 2 || FullName.Length < 5 || FullName.Length > 80 || !words.All(w => NameWordRegex.IsMatch(w)))
             throw new ValidationException("Lütfen müşterinin ad ve soyadını eksiksiz girin.");
         if (NormalizePhone(Phone) is null)
             throw new ValidationException("Geçerli bir cep telefonu girin (05xx xxx xx xx).");
-        if (Email is not null && !Regex.IsMatch(Email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+        if (Email is not null && (Email.Length > 254 || !StrictEmailRegex.IsMatch(Email)))
             throw new ValidationException("E-posta adresi formatı geçersiz.");
     }
 
