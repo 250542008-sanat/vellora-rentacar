@@ -1,0 +1,11 @@
+# Nesne Tabanlı Programlama Dönem Projesi (Ana Uygulama: C# / .NET / DevExpress)
+# Yardımcı web arayüzü statik varlıkları, çeviri sözlükleri ve JS test betikleri
+# GitHub Linguist dil istatistiğinde ikincil (vendored) olarak işaretlenmiştir;
+# böylece reponun birincil dili ana C# masaüstü mimarisini doğru şekilde yansıtır.
+
+rentacar-site/css/** linguist-vendored
+rentacar-site/*.html linguist-vendored
+rentacar-site/js/** linguist-vendored
+rentacar-site/test/** linguist-vendored
+tests/*.js linguist-vendored
+tests/helpers/** linguist-vendored
