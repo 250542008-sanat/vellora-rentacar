@@ -1959,3 +1959,4 @@
   /* ---------- Başlat ---------- */
   V.ready.then(() => { fillStatic(); renderFeatured(); renderCatalog(); renderCampaigns(); renderServices(); renderBlog(); renderModelOptions(); updateHint(); renderMine(); }).catch(offline);
 })();
+

@@ -1277,3 +1277,4 @@ window.VelloraI18n = (function () {
     applyStaticDOM: applyStaticDOM
   };
 })();
+

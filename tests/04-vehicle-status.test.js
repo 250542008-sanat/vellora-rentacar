@@ -195,3 +195,4 @@ test('Araç Durumu 3: Kiralama tamamlandığında (completeReservation) araç an
   });
   assert.equal(r2.reservation.plate, r1.reservation.plate);
 });
+

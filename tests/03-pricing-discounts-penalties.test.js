@@ -194,3 +194,4 @@ test('Fiyat 6: Negatif fiyat, sıfır fiyat, dizi/boolean tip zorlaması ve %100
     'Negatif geç teslim günü reddedilmeli'
   );
 });
+

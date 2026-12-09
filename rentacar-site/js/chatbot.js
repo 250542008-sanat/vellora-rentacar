@@ -433,3 +433,4 @@
     return 'Bana kişi ve bütçenize göre araç önerisi, çok günlü fiyat hesabı (örn. "3 günlük SUV ne kadar?"), ödeme/POS seçenekleri, yaş & ehliyet şartları, elektrikli şarj menzili, aksesuarlar veya ' + ((V && V.locations && V.locations.length) || 9) + ' teslim noktamız hakkında soru sorabilirsiniz!';
   }
 })();
+

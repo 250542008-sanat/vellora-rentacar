@@ -1,10 +1,9 @@
-# Nesne Tabanlı Programlama Dönem Projesi (Ana Uygulama: C# / .NET / DevExpress)
-# Yardımcı web arayüzü statik varlıkları ve JS test betikleri GitHub Linguist
-# dil istatistiğinde ikincil (vendored) olarak işaretlenmiştir.
+# Primary project architecture: C# (.NET 8 / DevExpress WinForms + SQLite)
+# Exclude static web UI assets and JS test fixtures from GitHub Linguist stats
 
-*.css linguist-vendored=true
-*.html linguist-vendored=true
-rentacar-site/js/*.js linguist-vendored=true
-rentacar-site/test/*.js linguist-vendored=true
-tests/*.js linguist-vendored=true
-tests/helpers/*.js linguist-vendored=true
+*.css linguist-vendored
+*.html linguist-vendored
+rentacar-site/js/* linguist-vendored
+rentacar-site/test/* linguist-vendored
+tests/*.js linguist-vendored
+tests/helpers/* linguist-vendored
