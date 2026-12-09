@@ -85,11 +85,13 @@ cd vellora-rentacar
 
 ### 3. Testleri Çalıştırma (macOS veya Windows)
 ```bash
-# C# OOP ve SQLite birim testleri
+# C# OOP ve SQLite birim & QA testleri
 dotnet run --project Vellora.Tests/Vellora.Tests.csproj
+dotnet run --project tests/Vellora.Core.QaTests/Vellora.Core.QaTests.csproj
 
-# Web platformu birim testleri
+# Web platformu birim & QA entegrasyon testleri
 cd rentacar-site && npm test
+node --test tests/*.test.js
 ```
 
 ---
