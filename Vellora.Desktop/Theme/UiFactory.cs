@@ -9,17 +9,17 @@ using DevExpress.XtraGrid.Views.Grid;
 namespace Vellora.Desktop.Theme;
 
 /// <summary>
-/// Vellora koyu teması ve standart DevExpress bileşen üretici yardımcı sınıfı.
+/// Vellora dinamik tema paleti ve standart DevExpress bileşen üretici yardımcı sınıfı.
 /// </summary>
 public static class UiFactory
 {
-    public static readonly Color BgDark = Color.FromArgb(10, 11, 15);
-    public static readonly Color CardDark = Color.FromArgb(19, 21, 27);
-    public static readonly Color AccentTeal = Color.FromArgb(45, 212, 191);
-    public static readonly Color AccentCyan = Color.FromArgb(56, 189, 248);
-    public static readonly Color DangerRed = Color.FromArgb(255, 107, 107);
-    public static readonly Color TextPrimary = Color.FromArgb(245, 245, 247);
-    public static readonly Color TextMuted = Color.FromArgb(161, 161, 168);
+    public static Color BgDark => ThemeManager.Current.Bg;
+    public static Color CardDark => ThemeManager.Current.Card;
+    public static Color AccentTeal => ThemeManager.Current.AccentTeal;
+    public static Color AccentCyan => ThemeManager.Current.AccentCyan;
+    public static Color DangerRed => ThemeManager.Current.DangerRed;
+    public static Color TextPrimary => ThemeManager.Current.TextPrimary;
+    public static Color TextMuted => ThemeManager.Current.TextMuted;
 
     public static (GridControl Grid, GridView View) CreateGrid(bool showFindPanel = true)
     {
@@ -35,7 +35,7 @@ public static class UiFactory
         view.OptionsView.ColumnAutoWidth = true;
         view.OptionsSelection.EnableAppearanceFocusedCell = false;
         view.OptionsFind.AlwaysVisible = showFindPanel;
-        view.OptionsFind.FindNullPrompt = "Tabloda ara (plaka, ad, model, kod)...";
+        view.OptionsFind.FindNullPrompt = LocalizationManager.T("grid.search_prompt");
         return (grid, view);
     }
 
@@ -51,8 +51,10 @@ public static class UiFactory
         btn.Appearance.Font = new Font("Segoe UI Semibold", 9.5f);
         if (accentColor.HasValue)
         {
+            bool isDanger = accentColor.Value.R > 200 && accentColor.Value.G < 150;
+            btn.Tag = isDanger ? "btn:danger" : "btn:accent";
             btn.Appearance.BackColor = accentColor.Value;
-            btn.Appearance.ForeColor = Color.FromArgb(8, 18, 16);
+            btn.Appearance.ForeColor = isDanger ? Color.White : ThemeManager.Current.ButtonAccentFg;
             btn.Appearance.Options.UseBackColor = true;
             btn.Appearance.Options.UseForeColor = true;
         }
@@ -61,7 +63,7 @@ public static class UiFactory
 
     public static LabelControl CreateFieldLabel(string text)
     {
-        var lbl = new LabelControl { Text = text };
+        var lbl = new LabelControl { Text = text, Tag = "text:muted" };
         lbl.Appearance.ForeColor = TextMuted;
         lbl.Appearance.Font = new Font("Segoe UI", 9f);
         lbl.Appearance.Options.UseForeColor = true;
@@ -69,7 +71,28 @@ public static class UiFactory
         return lbl;
     }
 
-    public static (PanelControl Card, LabelControl ValueLabel) CreateKpiCard(string title, string initialValue)
+    public static PictureEdit CreateVehiclePictureBox(int width, int height)
+    {
+        var pic = new PictureEdit
+        {
+            Width = width,
+            Height = height,
+            BorderStyle = BorderStyles.Simple,
+            Tag = "pic:car"
+        };
+        pic.Properties.SizeMode = PictureSizeMode.Zoom;
+        pic.Properties.ReadOnly = true;
+        pic.Properties.ShowMenu = false;
+        pic.Properties.AllowFocused = false;
+        pic.Properties.NullText = LocalizationManager.T("veh.photo_empty");
+        pic.Properties.Appearance.BackColor = ThemeManager.Current.PictureBg;
+        pic.Properties.Appearance.ForeColor = TextMuted;
+        pic.Properties.Appearance.Options.UseBackColor = true;
+        pic.Properties.Appearance.Options.UseForeColor = true;
+        return pic;
+    }
+
+    public static (PanelControl Card, LabelControl TitleLabel, LabelControl ValueLabel) CreateKpiCard(string title, string initialValue)
     {
         var card = new PanelControl
         {
@@ -77,7 +100,8 @@ public static class UiFactory
             Padding = new Padding(14, 10, 14, 10),
             Height = 86,
             Dock = DockStyle.Fill,
-            Margin = new Padding(6)
+            Margin = new Padding(6),
+            Tag = "surface:card"
         };
         card.Appearance.BackColor = CardDark;
         card.Appearance.Options.UseBackColor = true;
@@ -87,7 +111,8 @@ public static class UiFactory
             Text = title,
             Dock = DockStyle.Top,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Height = 22
+            Height = 22,
+            Tag = "text:muted"
         };
         lblTitle.Appearance.ForeColor = TextMuted;
         lblTitle.Appearance.Font = new Font("Segoe UI", 9f);
@@ -98,7 +123,8 @@ public static class UiFactory
         {
             Text = initialValue,
             Dock = DockStyle.Fill,
-            AutoSizeMode = LabelAutoSizeMode.None
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Tag = "text:accent"
         };
         lblVal.Appearance.ForeColor = AccentTeal;
         lblVal.Appearance.Font = new Font("Segoe UI", 18f, FontStyle.Bold);
@@ -109,14 +135,14 @@ public static class UiFactory
 
         card.Controls.Add(lblVal);
         card.Controls.Add(lblTitle);
-        return (card, lblVal);
+        return (card, lblTitle, lblVal);
     }
 
     public static void ExportGridToExcel(GridControl grid, string defaultFileName)
     {
         using var sfd = new SaveFileDialog
         {
-            Filter = "Excel Dosyası (*.xlsx)|*.xlsx|PDF Dosyası (*.pdf)|*.pdf",
+            Filter = LocalizationManager.T("export.filter"),
             FileName = defaultFileName
         };
         if (sfd.ShowDialog() != DialogResult.OK) return;
@@ -126,6 +152,10 @@ public static class UiFactory
         else
             grid.ExportToXlsx(sfd.FileName);
 
-        XtraMessageBox.Show($"Rapor dışa aktarıldı:\n{sfd.FileName}", "Dışa Aktarma Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        XtraMessageBox.Show(
+            string.Format(LocalizationManager.T("export.done"), sfd.FileName),
+            LocalizationManager.T("export.title"),
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
     }
 }

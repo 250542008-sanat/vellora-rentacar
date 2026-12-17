@@ -26,6 +26,17 @@ public sealed class MainForm : XtraForm
     private readonly VelloraDatabase _db;
     private readonly RentalService _service;
     private readonly IAiAssistantService _ai;
+    private readonly string _adminUser;
+
+    // Çoklu dil ve tema kayıt listeleri
+    private readonly List<(Control Ctrl, string Key)> _localizedTexts = new();
+    private readonly List<GridView> _localizedViews = new();
+
+    // Üst başlık kontrolleri
+    private LabelControl _lblHeaderMeta = null!;
+    private SimpleButton _btnThemeToggle = null!;
+    private ComboBoxEdit _cmbLang = null!;
+    private bool _syncingLang;
 
     // Bölücüler (ekran açıldıktan sonra tam genişlik oranıyla ayarlanır)
     private SplitContainer _splitDash = null!;
@@ -55,6 +66,8 @@ public sealed class MainForm : XtraForm
     private LookUpEdit _resLocation = null!;
     private LookUpEdit _resCategory = null!;
     private LookUpEdit _resModel = null!;
+    private PictureEdit _picResPreview = null!;
+    private LabelControl _lblResPhotoCaption = null!;
     private DateEdit _resPickup = null!;
     private DateEdit _resDropoff = null!;
     private CheckEdit _chkDriver = null!;
@@ -69,6 +82,9 @@ public sealed class MainForm : XtraForm
 
     // Araç CRUD sekmesi kontrolleri
     private int? _selectedVehicleId;
+    private bool _syncingVehicleSelection;
+    private PictureEdit _picVehicle = null!;
+    private LabelControl _lblVehPhotoCaption = null!;
     private LookUpEdit _vehModel = null!;
     private LookUpEdit _vehLocation = null!;
     private TextEdit _vehPlate = null!;
@@ -82,6 +98,7 @@ public sealed class MainForm : XtraForm
     private GridView _viewCategories = null!;
     private SpinEdit _catDailyPrice = null!;
     private int? _selectedModelId;
+    private PictureEdit _picModel = null!;
     private LookUpEdit _modCategory = null!;
     private TextEdit _modName = null!;
     private TextEdit _modColor = null!;
@@ -112,15 +129,16 @@ public sealed class MainForm : XtraForm
         _db = db;
         _service = service;
         _ai = ai;
+        _adminUser = adminUser;
 
-        Text = $"Vellora Rent A Car · Otomasyon Sistemi ({adminUser})";
+        Tag = "surface:bg";
         Size = new Size(1380, 840);
         MinimumSize = new Size(1120, 700);
         StartPosition = FormStartPosition.CenterScreen;
         Appearance.BackColor = UiFactory.BgDark;
         Appearance.Options.UseBackColor = true;
 
-        var header = BuildHeaderBar(adminUser);
+        var header = BuildHeaderBar();
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
 
         tabs.TabPages.Add(BuildDashboardTab());
@@ -130,18 +148,106 @@ public sealed class MainForm : XtraForm
         tabs.TabPages.Add(BuildCustomersTab());
         tabs.TabPages.Add(BuildAiAssistantTab());
 
-        // Sekme değiştiğinde o sekmedeki SplitContainer genişliğini koru
         tabs.SelectedPageChanged += (_, _) => ApplySplitterWidths();
 
         Controls.Add(tabs);
         Controls.Add(header);
 
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        LocalizationManager.LanguageChanged += OnLanguageChanged;
+
         _liveSyncTimer = new System.Windows.Forms.Timer { Interval = 2500 };
         _liveSyncTimer.Tick += (_, _) => PollWebDatabaseChanges();
 
-        Load += (_, _) => { RefreshAllData(); _liveSyncTimer.Start(); };
-        FormClosed += (_, _) => _liveSyncTimer.Stop();
+        Load += (_, _) =>
+        {
+            ApplyLanguage();
+            ApplyTheme();
+            RefreshAllData();
+            _liveSyncTimer.Start();
+        };
+        FormClosed += (_, _) =>
+        {
+            _liveSyncTimer.Stop();
+            ThemeManager.ThemeChanged -= OnThemeChanged;
+            LocalizationManager.LanguageChanged -= OnLanguageChanged;
+        };
         Shown += (_, _) => ApplySplitterWidths();
+    }
+
+    private T Reg<T>(T control, string key) where T : Control
+    {
+        control.Text = LocalizationManager.T(key);
+        _localizedTexts.Add((control, key));
+        return control;
+    }
+
+    private void OnThemeChanged(AppThemeMode _) => ApplyTheme();
+    private void OnLanguageChanged(AppLanguage _) => ApplyLanguage();
+
+    private void ApplyTheme()
+    {
+        _btnThemeToggle.Text = ThemeManager.CurrentMode == AppThemeMode.Dark
+            ? LocalizationManager.T("theme.to_light")
+            : LocalizationManager.T("theme.to_dark");
+        ThemeManager.ApplyToControlTree(this);
+    }
+
+    private void ApplyLanguage()
+    {
+        _syncingLang = true;
+        _cmbLang.SelectedItem = LocalizationManager.ToCode(LocalizationManager.Current).ToUpperInvariant();
+        _syncingLang = false;
+
+        Text = $"{LocalizationManager.T("app.title")} ({_adminUser})";
+
+        foreach (var (ctrl, key) in _localizedTexts)
+            ctrl.Text = LocalizationManager.T(key);
+
+        foreach (var view in _localizedViews)
+        {
+            view.OptionsFind.FindNullPrompt = LocalizationManager.T("grid.search_prompt");
+            foreach (GridColumn col in view.Columns)
+            {
+                if (col.Tag is string colKey)
+                    col.Caption = LocalizationManager.T(colKey);
+            }
+        }
+
+        _btnThemeToggle.Text = ThemeManager.CurrentMode == AppThemeMode.Dark
+            ? LocalizationManager.T("theme.to_light")
+            : LocalizationManager.T("theme.to_dark");
+
+        UpdateHeaderMeta();
+
+        _resLocation.Properties.NullText = LocalizationManager.T("res.location_null");
+        _resCategory.Properties.NullText = LocalizationManager.T("res.category_null");
+        _resModel.Properties.NullText = LocalizationManager.T("res.model_null");
+        _resAddress.Properties.NullValuePrompt = LocalizationManager.T("res.address_null");
+        _picResPreview.Properties.NullText = LocalizationManager.T("veh.photo_empty");
+        _picVehicle.Properties.NullText = LocalizationManager.T("veh.photo_empty");
+        _picModel.Properties.NullText = LocalizationManager.T("veh.photo_empty");
+        _aiPrompt.Properties.NullValuePrompt = LocalizationManager.T("ai.prompt_null");
+        _msgDetailBox.Properties.NullValuePrompt = LocalizationManager.T("ai.msg_null");
+
+        int statusIdx = _vehStatus.SelectedIndex;
+        _vehStatus.Properties.Items.Clear();
+        _vehStatus.Properties.Items.AddRange(new[]
+        {
+            LocalizationManager.T("veh.status_active"),
+            LocalizationManager.T("veh.status_maint")
+        });
+        _vehStatus.SelectedIndex = statusIdx >= 0 && statusIdx < 2 ? statusIdx : 0;
+
+        UpdateLiveQuoteAndAvailability();
+        UpdateReservationPhotoPreview();
+        if (_selectedVehicleId is null && _vehModel.EditValue is null)
+            _lblVehPhotoCaption.Text = LocalizationManager.T("veh.photo_empty");
+    }
+
+    private void UpdateHeaderMeta()
+    {
+        _lblHeaderMeta.Text = $"AI: {_ai.ProviderName}   |   {LocalizationManager.T("header.admin")}: {_adminUser}   |   DB: {Path.GetFileName(_db.DatabasePath)}";
     }
 
     private void ApplySplitterWidths()
@@ -149,7 +255,7 @@ public sealed class MainForm : XtraForm
         SafeSplit(_splitDash, 500);
         SafeSplit(_splitRes, 395);
         SafeSplit(_splitVeh, 365);
-        SafeSplit(_splitCatMain, 260);
+        SafeSplit(_splitCatMain, 215);
         SafeSplit(_splitMod, 355);
         SafeSplit(_splitCust, 355);
         SafeSplit(_splitAi, 540);
@@ -162,15 +268,19 @@ public sealed class MainForm : XtraForm
         if (total > distance + 150) sc.SplitterDistance = distance;
     }
 
-    private static void ConfigureColumns(GridView view, params (string Field, string Caption, int Width)[] cols)
+    private void ConfigureColumns(GridView view, params (string Field, string CaptionKey, int Width)[] cols)
     {
+        if (!_localizedViews.Contains(view))
+            _localizedViews.Add(view);
+
         view.Columns.Clear();
         for (int i = 0; i < cols.Length; i++)
         {
             var c = new GridColumn
             {
                 FieldName = cols[i].Field,
-                Caption = cols[i].Caption,
+                Caption = LocalizationManager.T(cols[i].CaptionKey),
+                Tag = cols[i].CaptionKey,
                 VisibleIndex = i,
                 Visible = true,
                 Width = cols[i].Width
@@ -179,24 +289,25 @@ public sealed class MainForm : XtraForm
         }
     }
 
-    private PanelControl BuildHeaderBar(string adminUser)
+    private PanelControl BuildHeaderBar()
     {
         var bar = new PanelControl
         {
             Dock = DockStyle.Top,
             Height = 58,
             BorderStyle = BorderStyles.NoBorder,
-            Padding = new Padding(18, 10, 18, 10)
+            Padding = new Padding(18, 10, 18, 10),
+            Tag = "surface:card"
         };
         bar.Appearance.BackColor = UiFactory.CardDark;
         bar.Appearance.Options.UseBackColor = true;
 
-        var lblTitle = new LabelControl
+        var lblTitle = Reg(new LabelControl
         {
-            Text = "VELLORA RENT A CAR  ·  YOLUN TADINI ÇIKARIN",
             Dock = DockStyle.Left,
-            AutoSizeMode = LabelAutoSizeMode.Horizontal
-        };
+            AutoSizeMode = LabelAutoSizeMode.Horizontal,
+            Tag = "text:accent"
+        }, "header.brand");
         lblTitle.Appearance.ForeColor = UiFactory.AccentTeal;
         lblTitle.Appearance.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
         lblTitle.Appearance.Options.UseForeColor = true;
@@ -207,22 +318,44 @@ public sealed class MainForm : XtraForm
             Dock = DockStyle.Right,
             FlowDirection = FlowDirection.RightToLeft,
             WrapContents = false,
-            Width = 680
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink
         };
 
-        var btnRefresh = UiFactory.CreateButton("Tüm Verileri Yenile", UiFactory.AccentTeal, 165);
+        var btnRefresh = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 155), "header.refresh");
         btnRefresh.Click += (_, _) => RefreshAllData();
 
-        var lblMeta = new LabelControl
+        _btnThemeToggle = UiFactory.CreateButton(string.Empty, null, 112);
+        _btnThemeToggle.Margin = new Padding(8, 0, 8, 0);
+        _btnThemeToggle.Click += (_, _) => ThemeManager.Toggle();
+
+        _cmbLang = new ComboBoxEdit
         {
-            Text = $"AI: {_ai.ProviderName}   |   Yönetici: {adminUser}   |   DB: {Path.GetFileName(_db.DatabasePath)}",
-            Padding = new Padding(0, 10, 14, 0)
+            Width = 62,
+            Height = 30,
+            Margin = new Padding(0, 4, 8, 0)
         };
-        lblMeta.Appearance.ForeColor = UiFactory.TextMuted;
-        lblMeta.Appearance.Options.UseForeColor = true;
+        _cmbLang.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        _cmbLang.Properties.Items.AddRange(new[] { "TR", "EN", "DE" });
+        _cmbLang.SelectedIndexChanged += (_, _) =>
+        {
+            if (_syncingLang) return;
+            var code = _cmbLang.SelectedItem?.ToString();
+            LocalizationManager.SetLanguage(LocalizationManager.FromCode(code));
+        };
+
+        _lblHeaderMeta = new LabelControl
+        {
+            Padding = new Padding(0, 10, 12, 0),
+            Tag = "text:muted"
+        };
+        _lblHeaderMeta.Appearance.ForeColor = UiFactory.TextMuted;
+        _lblHeaderMeta.Appearance.Options.UseForeColor = true;
 
         rightPanel.Controls.Add(btnRefresh);
-        rightPanel.Controls.Add(lblMeta);
+        rightPanel.Controls.Add(_btnThemeToggle);
+        rightPanel.Controls.Add(_cmbLang);
+        rightPanel.Controls.Add(_lblHeaderMeta);
 
         bar.Controls.Add(rightPanel);
         bar.Controls.Add(lblTitle);
@@ -232,7 +365,7 @@ public sealed class MainForm : XtraForm
     /* ==================== 1. GÖSTERGE PANELİ ==================== */
     private XtraTabPage BuildDashboardTab()
     {
-        var page = new XtraTabPage { Text = "Gösterge Paneli" };
+        var page = Reg(new XtraTabPage(), "tab.dashboard");
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -246,12 +379,19 @@ public sealed class MainForm : XtraForm
         var kpiGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1 };
         for (int i = 0; i < 6; i++) kpiGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16.66f));
 
-        (var c1, _kpiTotal) = UiFactory.CreateKpiCard("Toplam Filo", "0");
-        (var c2, _kpiAvail) = UiFactory.CreateKpiCard("Bugün Müsait", "0");
-        (var c3, _kpiRented) = UiFactory.CreateKpiCard("Bugün Kirada", "0");
-        (var c4, _kpiMaint) = UiFactory.CreateKpiCard("Bakımda", "0");
-        (var c5, _kpiActiveRes) = UiFactory.CreateKpiCard("Aktif Rezervasyon", "0");
-        (var c6, _kpiRevenue) = UiFactory.CreateKpiCard("Aktif Ciro", "0 ₺");
+        (var c1, var t1, _kpiTotal) = UiFactory.CreateKpiCard(string.Empty, "0");
+        (var c2, var t2, _kpiAvail) = UiFactory.CreateKpiCard(string.Empty, "0");
+        (var c3, var t3, _kpiRented) = UiFactory.CreateKpiCard(string.Empty, "0");
+        (var c4, var t4, _kpiMaint) = UiFactory.CreateKpiCard(string.Empty, "0");
+        (var c5, var t5, _kpiActiveRes) = UiFactory.CreateKpiCard(string.Empty, "0");
+        (var c6, var t6, _kpiRevenue) = UiFactory.CreateKpiCard(string.Empty, "0 ₺");
+
+        Reg(t1, "kpi.total");
+        Reg(t2, "kpi.avail");
+        Reg(t3, "kpi.rented");
+        Reg(t4, "kpi.maint");
+        Reg(t5, "kpi.active_res");
+        Reg(t6, "kpi.revenue");
 
         kpiGrid.Controls.Add(c1, 0, 0);
         kpiGrid.Controls.Add(c2, 1, 0);
@@ -261,27 +401,27 @@ public sealed class MainForm : XtraForm
         kpiGrid.Controls.Add(c6, 5, 0);
 
         _splitDash = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, FixedPanel = FixedPanel.Panel1 };
-        var grpCat = new GroupControl { Text = "Araç Sınıfı Bazlı Filo ve Ciro Özeti", Dock = DockStyle.Fill };
+        var grpCat = Reg(new GroupControl { Dock = DockStyle.Fill }, "dash.grp_cat");
         (_gridCatSummary, _viewCatSummary) = UiFactory.CreateGrid(showFindPanel: false);
         ConfigureColumns(_viewCatSummary,
-            ("CategoryName", "Araç Sınıfı", 150),
-            ("DailyPrice", "Günlük (₺)", 95),
-            ("ActiveVehicles", "Aktif Araç", 85),
-            ("ReservationCount", "Rez. Adet", 85),
-            ("Revenue", "Ciro (₺)", 105));
+            ("CategoryName", "col.cat_name", 150),
+            ("DailyPrice", "col.daily", 95),
+            ("ActiveVehicles", "col.active_veh", 85),
+            ("ReservationCount", "col.res_count", 85),
+            ("Revenue", "col.revenue", 105));
         grpCat.Controls.Add(_gridCatSummary);
 
-        var grpRec = new GroupControl { Text = "Son Rezervasyon Hareketleri", Dock = DockStyle.Fill };
+        var grpRec = Reg(new GroupControl { Dock = DockStyle.Fill }, "dash.grp_recent");
         (_gridRecentRes, _viewRecentRes) = UiFactory.CreateGrid(showFindPanel: false);
         ConfigureColumns(_viewRecentRes,
-            ("Code", "Kod", 95),
-            ("StatusDisplay", "Durum", 85),
-            ("CustomerName", "Müşteri", 130),
-            ("Plate", "Plaka", 95),
-            ("ModelName", "Model", 145),
-            ("PickupDate", "Alış", 90),
-            ("Days", "Gün", 55),
-            ("Total", "Toplam (₺)", 95));
+            ("Code", "col.code", 95),
+            ("StatusDisplay", "col.status", 85),
+            ("CustomerName", "col.customer", 130),
+            ("Plate", "col.plate", 95),
+            ("ModelName", "col.model", 145),
+            ("PickupDate", "col.pickup", 90),
+            ("Days", "col.days", 55),
+            ("Total", "col.total", 95));
         grpRec.Controls.Add(_gridRecentRes);
 
         _splitDash.Panel1.Controls.Add(grpCat);
@@ -296,10 +436,10 @@ public sealed class MainForm : XtraForm
     /* ==================== 2. REZERVASYON & KİRALAMA ==================== */
     private XtraTabPage BuildReservationsTab()
     {
-        var page = new XtraTabPage { Text = "Rezervasyon && Kiralama" };
+        var page = Reg(new XtraTabPage(), "tab.reservations");
         _splitRes = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
-        var grpForm = new GroupControl { Text = "Yeni Kiralama / Rezervasyon Oluştur", Dock = DockStyle.Fill };
+        var grpForm = Reg(new GroupControl { Dock = DockStyle.Fill }, "res.grp_form");
         var formStack = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -317,44 +457,45 @@ public sealed class MainForm : XtraForm
         _resLocation = new LookUpEdit { Width = 345 };
         _resLocation.Properties.DisplayMember = "Name";
         _resLocation.Properties.ValueMember = "Id";
-        _resLocation.Properties.NullText = "Teslim şubesi seçin";
 
         _resCategory = new LookUpEdit { Width = 345 };
         _resCategory.Properties.DisplayMember = "DisplaySummary";
         _resCategory.Properties.ValueMember = "Id";
-        _resCategory.Properties.NullText = "Araç sınıfı seçin";
 
         _resModel = new LookUpEdit { Width = 345 };
         _resModel.Properties.DisplayMember = "DisplaySummary";
         _resModel.Properties.ValueMember = "Id";
-        _resModel.Properties.NullText = "Fark etmez (sınıftan herhangi bir model)";
+
+        _picResPreview = UiFactory.CreateVehiclePictureBox(345, 130);
+        _lblResPhotoCaption = UiFactory.CreateFieldLabel(string.Empty);
+        _lblResPhotoCaption.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        _lblResPhotoCaption.Width = 345;
 
         _resPickup = new DateEdit { Width = 345, DateTime = DateTime.Today.AddDays(1) };
         _resDropoff = new DateEdit { Width = 345, DateTime = DateTime.Today.AddDays(4) };
 
-        _chkDriver = new CheckEdit { Text = "Ek Sürücü (+120 ₺/gün · ilk kiralamada ücretsiz)", Width = 345 };
-        _chkSeat = new CheckEdit { Text = "Bebek Koltuğu (+80 ₺/gün)", Width = 345 };
-        _chkFull = new CheckEdit { Text = "Tam Kasko (+250 ₺/gün)", Width = 345 };
-        _chkDelivery = new CheckEdit { Text = "Adrese Teslimat (+300 ₺ tek sefer)", Width = 345 };
+        _chkDriver = Reg(new CheckEdit { Width = 345 }, "res.chk_driver");
+        _chkSeat = Reg(new CheckEdit { Width = 345 }, "res.chk_seat");
+        _chkFull = Reg(new CheckEdit { Width = 345 }, "res.chk_full");
+        _chkDelivery = Reg(new CheckEdit { Width = 345 }, "res.chk_delivery");
         _resAddress = new TextEdit { Width = 345, Enabled = false };
-        _resAddress.Properties.NullValuePrompt = "Açık teslimat adresi";
 
-        _lblAvailInfo = new LabelControl { Text = "Şube, sınıf ve tarih seçerek müsaitliği görüntüleyin.", AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 345 };
+        _lblAvailInfo = new LabelControl { AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 345, Tag = "text:cyan" };
         _lblAvailInfo.Appearance.ForeColor = UiFactory.AccentCyan;
         _lblAvailInfo.Appearance.Options.UseForeColor = true;
 
-        _lblQuoteInfo = new LabelControl { Text = "Toplam Tutar: –", AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 345 };
+        _lblQuoteInfo = new LabelControl { AutoSizeMode = LabelAutoSizeMode.Vertical, Width = 345, Tag = "text:accent" };
         _lblQuoteInfo.Appearance.ForeColor = UiFactory.AccentTeal;
         _lblQuoteInfo.Appearance.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         _lblQuoteInfo.Appearance.Options.UseForeColor = true;
         _lblQuoteInfo.Appearance.Options.UseFont = true;
 
-        var btnCreateRes = UiFactory.CreateButton("Rezervasyonu Onayla ve Kaydet", UiFactory.AccentTeal, 345);
+        var btnCreateRes = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 345), "res.btn_create");
         btnCreateRes.Click += OnCreateReservationClick;
 
-        _resCategory.EditValueChanged += (_, _) => { BindReservationModelFilter(); UpdateLiveQuoteAndAvailability(); };
+        _resCategory.EditValueChanged += (_, _) => { BindReservationModelFilter(); UpdateLiveQuoteAndAvailability(); UpdateReservationPhotoPreview(); };
         _resLocation.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
-        _resModel.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
+        _resModel.EditValueChanged += (_, _) => { UpdateLiveQuoteAndAvailability(); UpdateReservationPhotoPreview(); };
         _resPickup.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
         _resDropoff.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
         _resPhone.EditValueChanged += (_, _) => UpdateLiveQuoteAndAvailability();
@@ -363,51 +504,53 @@ public sealed class MainForm : XtraForm
         _chkFull.CheckedChanged += (_, _) => UpdateLiveQuoteAndAvailability();
         _chkDelivery.CheckedChanged += (_, _) => { _resAddress.Enabled = _chkDelivery.Checked; UpdateLiveQuoteAndAvailability(); };
 
-        AddField(formStack, "Müşteri Ad Soyad", _resName);
-        AddField(formStack, "Cep Telefonu", _resPhone);
-        AddField(formStack, "E-posta (isteğe bağlı)", _resEmail);
-        AddField(formStack, "Teslim Şubesi", _resLocation);
-        AddField(formStack, "Alış Tarihi (saat 10:00)", _resPickup);
-        AddField(formStack, "Teslim Tarihi", _resDropoff);
-        AddField(formStack, "Araç Sınıfı", _resCategory);
-        AddField(formStack, "Tercih Edilen Model (isteğe bağlı)", _resModel);
+        AddField(formStack, "res.name", _resName);
+        AddField(formStack, "res.phone", _resPhone);
+        AddField(formStack, "res.email", _resEmail);
+        AddField(formStack, "res.location", _resLocation);
+        AddField(formStack, "res.pickup", _resPickup);
+        AddField(formStack, "res.dropoff", _resDropoff);
+        AddField(formStack, "res.category", _resCategory);
+        AddField(formStack, "res.model", _resModel);
+        formStack.Controls.Add(_picResPreview);
+        formStack.Controls.Add(_lblResPhotoCaption);
         formStack.Controls.Add(_chkDriver);
         formStack.Controls.Add(_chkSeat);
         formStack.Controls.Add(_chkFull);
         formStack.Controls.Add(_chkDelivery);
-        AddField(formStack, "Teslimat Adresi", _resAddress);
+        AddField(formStack, "res.address", _resAddress);
         formStack.Controls.Add(_lblAvailInfo);
         formStack.Controls.Add(_lblQuoteInfo);
         formStack.Controls.Add(btnCreateRes);
         grpForm.Controls.Add(formStack);
 
-        var grpList = new GroupControl { Text = "Kayıtlı Rezervasyonlar (Web + Masaüstü Ortak)", Dock = DockStyle.Fill };
+        var grpList = Reg(new GroupControl { Dock = DockStyle.Fill }, "res.grp_list");
         (_gridReservations, _viewReservations) = UiFactory.CreateGrid();
         ConfigureColumns(_viewReservations,
-            ("Code", "Kod", 95),
-            ("StatusDisplay", "Durum", 85),
-            ("CustomerName", "Müşteri", 130),
-            ("CustomerPhone", "Telefon", 105),
-            ("Plate", "Plaka", 95),
-            ("ModelName", "Model", 145),
-            ("LocationName", "Teslim Şubesi", 135),
-            ("PickupDate", "Alış", 90),
-            ("DropoffDate", "İade", 90),
-            ("Days", "Gün", 55),
-            ("Total", "Toplam (₺)", 95));
+            ("Code", "col.code", 95),
+            ("StatusDisplay", "col.status", 85),
+            ("CustomerName", "col.customer", 130),
+            ("CustomerPhone", "col.phone", 105),
+            ("Plate", "col.plate", 95),
+            ("ModelName", "col.model", 145),
+            ("LocationName", "col.location", 135),
+            ("PickupDate", "col.pickup", 90),
+            ("DropoffDate", "col.dropoff", 90),
+            ("Days", "col.days", 55),
+            ("Total", "col.total", 95));
 
         var actionBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
 
-        var btnCancelRes = UiFactory.CreateButton("Seçili Rezervasyonu İptal Et", UiFactory.DangerRed, 205);
+        var btnCancelRes = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 205), "res.btn_cancel");
         btnCancelRes.Click += OnCancelReservationClick;
 
-        var btnContract = UiFactory.CreateButton("Sözleşme Özeti Göster", UiFactory.AccentTeal, 180);
+        var btnContract = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 180), "res.btn_contract");
         btnContract.Click += OnShowContractSummaryClick;
 
-        var btnPrint = UiFactory.CreateButton("Baskı Önizleme", null, 145);
+        var btnPrint = Reg(UiFactory.CreateButton(string.Empty, null, 145), "res.btn_print");
         btnPrint.Click += (_, _) => _gridReservations.ShowRibbonPrintPreview();
 
-        var btnExport = UiFactory.CreateButton("Excel / PDF Aktar", null, 155);
+        var btnExport = Reg(UiFactory.CreateButton(string.Empty, null, 155), "res.btn_export");
         btnExport.Click += (_, _) => UiFactory.ExportGridToExcel(_gridReservations, "Vellora_Rezervasyonlar.xlsx");
 
         actionBar.Controls.AddRange(new Control[] { btnCancelRes, btnContract, btnPrint, btnExport });
@@ -423,15 +566,36 @@ public sealed class MainForm : XtraForm
     /* ==================== 3. FİLO & ARAÇ YÖNETİMİ (TAM CRUD) ==================== */
     private XtraTabPage BuildVehiclesTab()
     {
-        var page = new XtraTabPage { Text = "Filo && Araçlar (CRUD)" };
+        var page = Reg(new XtraTabPage(), "tab.vehicles");
         _splitVeh = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
-        var grpEdit = new GroupControl { Text = "Araç Ekle / Güncelle / Sil", Dock = DockStyle.Fill };
-        var stack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(10) };
+        var grpEdit = Reg(new GroupControl { Dock = DockStyle.Fill }, "veh.grp_edit");
+        var stack = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(10)
+        };
+
+        _picVehicle = UiFactory.CreateVehiclePictureBox(320, 150);
+        _lblVehPhotoCaption = UiFactory.CreateFieldLabel(string.Empty);
+        _lblVehPhotoCaption.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        _lblVehPhotoCaption.Width = 320;
 
         _vehModel = new LookUpEdit { Width = 320 };
         _vehModel.Properties.DisplayMember = "DisplaySummary";
         _vehModel.Properties.ValueMember = "Id";
+        _vehModel.EditValueChanged += (_, _) =>
+        {
+            if (_syncingVehicleSelection) return;
+            if (_vehModel.EditValue is int mid)
+            {
+                var model = _service.Models.GetAll().FirstOrDefault(m => m.Id == mid);
+                if (model is not null) UpdateVehiclePhotoPreview(model.Image, model.DisplaySummary);
+            }
+        };
 
         _vehLocation = new LookUpEdit { Width = 320 };
         _vehLocation.Properties.DisplayMember = "Name";
@@ -449,53 +613,58 @@ public sealed class MainForm : XtraForm
         _vehStatus.Properties.Items.AddRange(new[] { "Aktif", "Bakımda" });
         _vehStatus.SelectedIndex = 0;
 
-        var btnAdd = UiFactory.CreateButton("Yeni Araç Ekle", UiFactory.AccentTeal, 320);
+        var btnAdd = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 320), "veh.btn_add");
         btnAdd.Click += OnVehicleAddClick;
 
-        var btnUpdate = UiFactory.CreateButton("Seçili Aracı Güncelle", null, 320);
+        var btnUpdate = Reg(UiFactory.CreateButton(string.Empty, null, 320), "veh.btn_upd");
         btnUpdate.Click += OnVehicleUpdateClick;
 
-        var btnDelete = UiFactory.CreateButton("Seçili Aracı Sil", UiFactory.DangerRed, 320);
+        var btnDelete = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 320), "veh.btn_del");
         btnDelete.Click += OnVehicleDeleteClick;
 
-        var btnClear = UiFactory.CreateButton("Formu Temizle", null, 320);
+        var btnClear = Reg(UiFactory.CreateButton(string.Empty, null, 320), "veh.btn_clr");
         btnClear.Click += (_, _) => ClearVehicleForm();
 
-        AddField(stack, "Araç Modeli", _vehModel);
-        AddField(stack, "Bulunduğu Şube", _vehLocation);
-        AddField(stack, "Plaka (23 VLR ...)", _vehPlate);
-        AddField(stack, "Model Yılı", _vehYear);
-        AddField(stack, "Durum", _vehStatus);
+        stack.Controls.Add(_picVehicle);
+        stack.Controls.Add(_lblVehPhotoCaption);
+        AddField(stack, "veh.model", _vehModel);
+        AddField(stack, "veh.location", _vehLocation);
+        AddField(stack, "veh.plate", _vehPlate);
+        AddField(stack, "veh.year", _vehYear);
+        AddField(stack, "veh.status", _vehStatus);
         stack.Controls.AddRange(new Control[] { btnAdd, btnUpdate, btnDelete, btnClear });
         grpEdit.Controls.Add(stack);
 
-        var grpGrid = new GroupControl { Text = "Filo Araç Listesi (Satıra tıklayarak düzenleyebilirsiniz)", Dock = DockStyle.Fill };
+        var grpGrid = Reg(new GroupControl { Dock = DockStyle.Fill }, "veh.grp_grid");
         (_gridVehicles, _viewVehicles) = UiFactory.CreateGrid();
         ConfigureColumns(_viewVehicles,
-            ("Plate", "Plaka", 105),
-            ("CategoryName", "Araç Sınıfı", 135),
-            ("ModelName", "Model", 170),
-            ("Color", "Renk", 95),
-            ("Year", "Yıl", 65),
-            ("LocationName", "Bulunduğu Şube", 155),
-            ("DailyPrice", "Günlük (₺)", 95),
-            ("StatusDisplay", "Durum", 115));
+            ("Plate", "col.plate", 105),
+            ("CategoryName", "col.cat_name", 135),
+            ("ModelName", "col.model", 170),
+            ("Color", "col.color", 95),
+            ("Year", "col.year", 65),
+            ("LocationName", "col.branch", 155),
+            ("DailyPrice", "col.daily", 95),
+            ("StatusDisplay", "col.status", 115));
 
         _viewVehicles.FocusedRowChanged += (_, _) =>
         {
             if (_viewVehicles.GetFocusedRow() is Vehicle v)
             {
                 _selectedVehicleId = v.Id;
+                _syncingVehicleSelection = true;
                 _vehModel.EditValue = v.ModelId;
                 _vehLocation.EditValue = v.LocationId;
                 _vehPlate.Text = v.Plate;
                 _vehYear.Value = v.Year;
                 _vehStatus.SelectedIndex = v.Status == VehicleStatus.Maintenance ? 1 : 0;
+                _syncingVehicleSelection = false;
+                UpdateVehiclePhotoPreview(v.Image, v.DisplaySummary);
             }
         };
 
         var vBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
-        var btnExportVeh = UiFactory.CreateButton("Filo Listesini Excel / PDF Aktar", null, 240);
+        var btnExportVeh = Reg(UiFactory.CreateButton(string.Empty, null, 240), "veh.btn_export");
         btnExportVeh.Click += (_, _) => UiFactory.ExportGridToExcel(_gridVehicles, "Vellora_Filo.xlsx");
         vBar.Controls.Add(btnExportVeh);
 
@@ -511,20 +680,20 @@ public sealed class MainForm : XtraForm
     /* ==================== 4. SINIFLAR & MODELLER ==================== */
     private XtraTabPage BuildCatalogTab()
     {
-        var page = new XtraTabPage { Text = "Sınıflar && Modeller" };
+        var page = Reg(new XtraTabPage(), "tab.catalog");
         _splitCatMain = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
-        var grpCat = new GroupControl { Text = "Araç Sınıfları ve Günlük Fiyat Yönetimi", Dock = DockStyle.Fill };
+        var grpCat = Reg(new GroupControl { Dock = DockStyle.Fill }, "cat.grp_cat");
         (_gridCategories, _viewCategories) = UiFactory.CreateGrid(showFindPanel: false);
         ConfigureColumns(_viewCategories,
-            ("Name", "Sınıf Adı", 160),
-            ("DailyPrice", "Günlük Fiyat (₺)", 110),
-            ("Seats", "Koltuk", 70),
-            ("Bags", "Bavul", 70),
-            ("Transmission", "Vites", 95),
-            ("Fuel", "Yakıt", 95),
-            ("ActiveFleetCount", "Aktif Filo", 90),
-            ("Description", "Açıklama", 320));
+            ("Name", "col.class_title", 160),
+            ("DailyPrice", "col.daily", 110),
+            ("Seats", "col.seats", 70),
+            ("Bags", "col.bags", 70),
+            ("Transmission", "col.trans", 95),
+            ("Fuel", "col.fuel", 95),
+            ("ActiveFleetCount", "col.active_veh", 90),
+            ("Description", "col.desc", 320));
 
         var catBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
         _catDailyPrice = new SpinEdit { Width = 140, Value = 1000 };
@@ -538,46 +707,66 @@ public sealed class MainForm : XtraForm
             if (_viewCategories.GetFocusedRow() is Category c) _catDailyPrice.Value = c.DailyPrice;
         };
 
-        var btnSavePrice = UiFactory.CreateButton("Seçili Sınıf Fiyatını Güncelle", UiFactory.AccentTeal, 230);
+        var btnSavePrice = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 230), "cat.btn_save_price");
         btnSavePrice.Click += OnUpdateCategoryPriceClick;
-        catBar.Controls.Add(UiFactory.CreateFieldLabel("Yeni Günlük Fiyat (₺):"));
+        var lblNewPrice = Reg(UiFactory.CreateFieldLabel(string.Empty), "cat.new_price");
+        catBar.Controls.Add(lblNewPrice);
         catBar.Controls.Add(_catDailyPrice);
         catBar.Controls.Add(btnSavePrice);
         grpCat.Controls.Add(_gridCategories);
         grpCat.Controls.Add(catBar);
 
-        var grpMod = new GroupControl { Text = "Araç Modelleri (CRUD)", Dock = DockStyle.Fill };
+        var grpMod = Reg(new GroupControl { Dock = DockStyle.Fill }, "cat.grp_mod");
         _splitMod = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
-        var modStack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(8) };
+        var modStack = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(8)
+        };
+
+        _picModel = UiFactory.CreateVehiclePictureBox(315, 128);
 
         _modCategory = new LookUpEdit { Width = 315 };
         _modCategory.Properties.DisplayMember = "Name";
         _modCategory.Properties.ValueMember = "Id";
         _modName = new TextEdit { Width = 315 };
         _modColor = new TextEdit { Width = 315 };
-        _modImage = new TextEdit { Width = 315, Text = "images/hero-sedan.png" };
 
-        var btnModAdd = UiFactory.CreateButton("Yeni Model Ekle", UiFactory.AccentTeal, 315);
+        var imgRow = new Panel { Width = 315, Height = 30 };
+        _modImage = new TextEdit { Width = 266, Text = "images/hero-sedan.png", Dock = DockStyle.Left };
+        _modImage.EditValueChanged += (_, _) => _picModel.Image = VehicleImageCache.GetImage(_modImage.Text);
+        var btnBrowseImg = UiFactory.CreateButton("...", null, 42);
+        btnBrowseImg.Height = 28;
+        btnBrowseImg.Dock = DockStyle.Right;
+        btnBrowseImg.Click += OnBrowseModelImageClick;
+        imgRow.Controls.Add(_modImage);
+        imgRow.Controls.Add(btnBrowseImg);
+
+        var btnModAdd = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 315), "cat.btn_add");
         btnModAdd.Click += OnModelAddClick;
-        var btnModUpd = UiFactory.CreateButton("Seçili Modeli Güncelle", null, 315);
+        var btnModUpd = Reg(UiFactory.CreateButton(string.Empty, null, 315), "cat.btn_upd");
         btnModUpd.Click += OnModelUpdateClick;
-        var btnModDel = UiFactory.CreateButton("Seçili Modeli Sil", UiFactory.DangerRed, 315);
+        var btnModDel = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 315), "cat.btn_del");
         btnModDel.Click += OnModelDeleteClick;
 
-        AddField(modStack, "Araç Sınıfı", _modCategory);
-        AddField(modStack, "Model Adı", _modName);
-        AddField(modStack, "Renk", _modColor);
-        AddField(modStack, "Görsel Yolu", _modImage);
+        modStack.Controls.Add(_picModel);
+        AddField(modStack, "cat.mod_cat", _modCategory);
+        AddField(modStack, "cat.mod_name", _modName);
+        AddField(modStack, "cat.mod_color", _modColor);
+        AddField(modStack, "cat.mod_img", imgRow);
         modStack.Controls.AddRange(new Control[] { btnModAdd, btnModUpd, btnModDel });
 
         (_gridModels, _viewModels) = UiFactory.CreateGrid();
         ConfigureColumns(_viewModels,
-            ("CategoryName", "Araç Sınıfı", 145),
-            ("Name", "Model Adı", 190),
-            ("Color", "Renk", 110),
-            ("DailyPrice", "Günlük (₺)", 100),
-            ("ActiveFleetCount", "Aktif Araç", 90),
-            ("Image", "Görsel Yolu", 210));
+            ("CategoryName", "col.cat_name", 145),
+            ("Name", "col.model_name", 190),
+            ("Color", "col.color", 110),
+            ("DailyPrice", "col.daily", 100),
+            ("ActiveFleetCount", "col.active_veh", 90),
+            ("Image", "col.img_path", 210));
 
         _viewModels.FocusedRowChanged += (_, _) =>
         {
@@ -588,6 +777,7 @@ public sealed class MainForm : XtraForm
                 _modName.Text = m.Name;
                 _modColor.Text = m.Color;
                 _modImage.Text = m.Image;
+                _picModel.Image = VehicleImageCache.GetImage(m.Image);
             }
         };
 
@@ -604,39 +794,39 @@ public sealed class MainForm : XtraForm
     /* ==================== 5. MÜŞTERİ YÖNETİMİ (TAM CRUD) ==================== */
     private XtraTabPage BuildCustomersTab()
     {
-        var page = new XtraTabPage { Text = "Müşteriler (CRUD)" };
+        var page = Reg(new XtraTabPage(), "tab.customers");
         _splitCust = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
-        var grpForm = new GroupControl { Text = "Müşteri Kartı (Ekle / Güncelle / Sil)", Dock = DockStyle.Fill };
+        var grpForm = Reg(new GroupControl { Dock = DockStyle.Fill }, "cust.grp_form");
         var stack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(10) };
 
         _custName = new TextEdit { Width = 315 };
         _custPhone = new TextEdit { Width = 315 };
         _custEmail = new TextEdit { Width = 315 };
 
-        var btnAdd = UiFactory.CreateButton("Yeni Müşteri Ekle", UiFactory.AccentTeal, 315);
+        var btnAdd = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 315), "cust.btn_add");
         btnAdd.Click += OnCustomerAddClick;
-        var btnUpd = UiFactory.CreateButton("Seçili Müşteriyi Güncelle", null, 315);
+        var btnUpd = Reg(UiFactory.CreateButton(string.Empty, null, 315), "cust.btn_upd");
         btnUpd.Click += OnCustomerUpdateClick;
-        var btnDel = UiFactory.CreateButton("Seçili Müşteriyi Sil", UiFactory.DangerRed, 315);
+        var btnDel = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 315), "cust.btn_del");
         btnDel.Click += OnCustomerDeleteClick;
 
-        AddField(stack, "Ad Soyad", _custName);
-        AddField(stack, "Cep Telefonu", _custPhone);
-        AddField(stack, "E-posta", _custEmail);
+        AddField(stack, "cust.name", _custName);
+        AddField(stack, "cust.phone", _custPhone);
+        AddField(stack, "cust.email", _custEmail);
         stack.Controls.AddRange(new Control[] { btnAdd, btnUpd, btnDel });
         grpForm.Controls.Add(stack);
 
-        var grpList = new GroupControl { Text = "Kayıtlı Müşteriler ve Harcama Özeti", Dock = DockStyle.Fill };
+        var grpList = Reg(new GroupControl { Dock = DockStyle.Fill }, "cust.grp_grid");
         (_gridCustomers, _viewCustomers) = UiFactory.CreateGrid();
         ConfigureColumns(_viewCustomers,
-            ("FullName", "Ad Soyad", 180),
-            ("Phone", "Cep Telefonu", 130),
-            ("Email", "E-posta", 180),
-            ("TotalBookings", "Toplam Rez.", 95),
-            ("ActiveBookings", "Aktif Rez.", 95),
-            ("TotalSpent", "Aktif Harcama (₺)", 125),
-            ("CreatedAt", "Kayıt Tarihi", 145));
+            ("FullName", "col.full_name", 180),
+            ("Phone", "col.mobile", 130),
+            ("Email", "col.email", 180),
+            ("TotalBookings", "col.tot_res", 95),
+            ("ActiveBookings", "col.act_res", 95),
+            ("TotalSpent", "col.spent", 125),
+            ("CreatedAt", "col.created", 145));
 
         _viewCustomers.FocusedRowChanged += (_, _) =>
         {
@@ -659,45 +849,38 @@ public sealed class MainForm : XtraForm
     /* ==================== 6. VELLA YAPAY ZEKA DANIŞMANI & CANLI WEB SOHBETLERİ ==================== */
     private XtraTabPage BuildAiAssistantTab()
     {
-        var page = new XtraTabPage { Text = "Vella AI && Web Mesajları" };
+        var page = Reg(new XtraTabPage(), "tab.ai");
         _splitAi = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, Padding = new Padding(10) };
 
         // Sol Panel: Yönetici Vella Yapay Zeka Danışmanı
-        var grpAdminAi = new GroupControl { Text = "Yönetici Vella Yapay Zeka Danışmanı", Dock = DockStyle.Fill };
+        var grpAdminAi = Reg(new GroupControl { Dock = DockStyle.Fill }, "ai.grp_admin");
         var leftRoot = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8), ColumnCount = 1, RowCount = 3 };
         leftRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         leftRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
         leftRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
 
         var chips = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
-        foreach (var q in new[]
+        foreach (var key in new[] { "ai.chip_1", "ai.chip_2", "ai.chip_3", "ai.chip_4" })
         {
-            "Canlı filo ve ciro analizi yap",
-            "Bakımdaki araçlar hangileri?",
-            "6 kişiyiz, bütçe 1700 TL araç öner",
-            "Aktif kampanya ve indirimler neler?"
-        })
-        {
-            var chip = UiFactory.CreateButton(q, null, 235);
-            var captured = q;
-            chip.Click += async (_, _) => await AskAiAsync(captured);
+            var chip = Reg(UiFactory.CreateButton(string.Empty, null, 235), key);
+            var capturedKey = key;
+            chip.Click += async (_, _) => await AskAiAsync(LocalizationManager.T(capturedKey));
             chips.Controls.Add(chip);
         }
 
         _aiHistory = new MemoEdit { Dock = DockStyle.Fill };
         _aiHistory.Properties.ReadOnly = true;
         _aiHistory.Properties.Appearance.Font = new Font("Segoe UI", 10f);
-        _aiHistory.Text = $"[Vella · {_ai.ProviderName}]\r\nMerhaba! Vellora filosunun canlı veritabanı verilerine bağlıyım. Filo doluluğu, bakımdaki araçlar, ciro analizi veya müşteri senaryolarına göre araç önerisi sorabilirsiniz.\r\n";
+        _aiHistory.Text = $"[Vella · {_ai.ProviderName}]\r\n{LocalizationManager.T("ai.welcome")}\r\n";
 
         var inputRow = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
         _aiPrompt = new TextEdit { Dock = DockStyle.Fill };
-        _aiPrompt.Properties.NullValuePrompt = "Yönetici olarak Vella'ya soru sorun...";
         _aiPrompt.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await AskAiAsync(_aiPrompt.Text); }
         };
 
-        _btnAskAi = UiFactory.CreateButton("Vella'ya Sor", UiFactory.AccentTeal, 145);
+        _btnAskAi = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 145), "ai.btn_ask");
         _btnAskAi.Dock = DockStyle.Right;
         _btnAskAi.Click += async (_, _) => await AskAiAsync(_aiPrompt.Text);
 
@@ -710,7 +893,7 @@ public sealed class MainForm : XtraForm
         grpAdminAi.Controls.Add(leftRoot);
 
         // Sağ Panel: Web Sitesinden Gelen Canlı Vella Sohbetleri & Müşteri Destek Mesajları
-        var grpWebFeed = new GroupControl { Text = "Web Vitrini Canlı Vella Soruları && Müşteri Destek Mesajları (Otomatik Senkronize)", Dock = DockStyle.Fill };
+        var grpWebFeed = Reg(new GroupControl { Dock = DockStyle.Fill }, "ai.grp_feed");
         var rightRoot = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8), ColumnCount = 1, RowCount = 3 };
         rightRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 68f));
         rightRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 32f));
@@ -718,15 +901,14 @@ public sealed class MainForm : XtraForm
 
         (_gridMessages, _viewMessages) = UiFactory.CreateGrid();
         ConfigureColumns(_viewMessages,
-            ("SenderName", "Kaynak / Gönderen", 165),
-            ("Phone", "Kanal / Telefon", 115),
-            ("MessageText", "Müşteri Sorusu & Vella Yanıtı / Mesaj", 360),
-            ("CreatedAt", "Tarih / Saat", 135));
+            ("SenderName", "col.msg_sender", 165),
+            ("Phone", "col.msg_channel", 115),
+            ("MessageText", "col.msg_body", 360),
+            ("CreatedAt", "col.msg_time", 135));
 
         _msgDetailBox = new MemoEdit { Dock = DockStyle.Fill };
         _msgDetailBox.Properties.ReadOnly = true;
         _msgDetailBox.Properties.Appearance.Font = new Font("Segoe UI", 10f);
-        _msgDetailBox.Properties.NullValuePrompt = "Detayını okumak için yukarıdaki tablodan bir Vella sohbeti veya destek mesajı seçin...";
 
         _viewMessages.FocusedRowChanged += (_, _) =>
         {
@@ -737,9 +919,9 @@ public sealed class MainForm : XtraForm
         };
 
         var msgBtns = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Padding = new Padding(0, 6, 0, 0) };
-        var btnSyncNow = UiFactory.CreateButton("Şimdi Yenile", UiFactory.AccentTeal, 145);
+        var btnSyncNow = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 145), "ai.btn_sync");
         btnSyncNow.Click += (_, _) => RefreshMessagesAndStatsOnly();
-        var btnDelMsg = UiFactory.CreateButton("Seçili Kaydı Sil", UiFactory.DangerRed, 155);
+        var btnDelMsg = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 155), "ai.btn_del");
         btnDelMsg.Click += OnDeleteMessageClick;
         msgBtns.Controls.AddRange(new Control[] { btnSyncNow, btnDelMsg });
 
@@ -755,10 +937,60 @@ public sealed class MainForm : XtraForm
     }
 
     /* ==================== VERİ YÜKLEME VE İŞLEYİCİLER ==================== */
-    private static void AddField(FlowLayoutPanel parent, string label, Control editor)
+    private void AddField(FlowLayoutPanel parent, string labelKey, Control editor)
     {
-        parent.Controls.Add(UiFactory.CreateFieldLabel(label));
+        var lbl = Reg(UiFactory.CreateFieldLabel(string.Empty), labelKey);
+        parent.Controls.Add(lbl);
         parent.Controls.Add(editor);
+    }
+
+    private void UpdateVehiclePhotoPreview(string? imagePath, string? caption)
+    {
+        _picVehicle.Image = VehicleImageCache.GetImage(imagePath);
+        _lblVehPhotoCaption.Text = string.IsNullOrWhiteSpace(caption)
+            ? LocalizationManager.T("veh.photo_empty")
+            : caption;
+    }
+
+    private void UpdateReservationPhotoPreview()
+    {
+        if (_resModel.EditValue is int mid && mid > 0)
+        {
+            var model = _service.Models.GetAll().FirstOrDefault(m => m.Id == mid);
+            if (model is not null)
+            {
+                _picResPreview.Image = VehicleImageCache.GetImage(model.Image);
+                _lblResPhotoCaption.Text = model.DisplaySummary;
+                return;
+            }
+        }
+
+        if (_resCategory.EditValue is int cid && cid > 0)
+        {
+            var cat = _service.Categories.GetAll().FirstOrDefault(c => c.Id == cid);
+            if (cat is not null)
+            {
+                _picResPreview.Image = VehicleImageCache.GetImage(cat.Image);
+                _lblResPhotoCaption.Text = cat.DisplaySummary;
+                return;
+            }
+        }
+
+        _picResPreview.Image = null;
+        _lblResPhotoCaption.Text = LocalizationManager.T("res.photo_preview");
+    }
+
+    private void OnBrowseModelImageClick(object? sender, EventArgs e)
+    {
+        using var ofd = new OpenFileDialog
+        {
+            Title = LocalizationManager.T("cat.mod_browse_title"),
+            Filter = "Görseller (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+        };
+        if (ofd.ShowDialog() != DialogResult.OK) return;
+
+        _modImage.Text = ofd.FileName;
+        _picModel.Image = VehicleImageCache.GetImage(ofd.FileName);
     }
 
     private void RefreshAllData()
@@ -802,10 +1034,16 @@ public sealed class MainForm : XtraForm
                 _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
             }
 
-            _lastSyncSignature = $"{summary.SupportMessages}:{ (messages.Count > 0 ? messages[0].Id : 0) }:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            _lastSyncSignature = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}";
 
             BindReservationModelFilter();
             UpdateLiveQuoteAndAvailability();
+            UpdateReservationPhotoPreview();
+
+            if (_selectedVehicleId is null && vehicles.Count > 0 && _picVehicle.Image is null)
+                UpdateVehiclePhotoPreview(vehicles[0].Image, vehicles[0].DisplaySummary);
+            if (_selectedModelId is null && models.Count > 0 && _picModel.Image is null)
+                _picModel.Image = VehicleImageCache.GetImage(models[0].Image);
         });
     }
 
@@ -815,7 +1053,7 @@ public sealed class MainForm : XtraForm
         {
             var summary = _service.GetDashboardSummary();
             var messages = _service.Messages.GetAll();
-            var sig = $"{summary.SupportMessages}:{ (messages.Count > 0 ? messages[0].Id : 0) }:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            var sig = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}";
             if (sig == _lastSyncSignature) return;
             _lastSyncSignature = sig;
             RefreshMessagesAndStatsOnly();
@@ -851,7 +1089,7 @@ public sealed class MainForm : XtraForm
                 var sm = messages[0];
                 _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
             }
-            _lastSyncSignature = $"{summary.SupportMessages}:{ (messages.Count > 0 ? messages[0].Id : 0) }:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            _lastSyncSignature = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}";
         });
     }
 
@@ -893,7 +1131,8 @@ public sealed class MainForm : XtraForm
     {
         if (_resCategory.EditValue is not int catId || catId <= 0)
         {
-            _lblQuoteInfo.Text = "Toplam Tutar: –";
+            _lblAvailInfo.Text = LocalizationManager.T("res.avail_hint");
+            _lblQuoteInfo.Text = LocalizationManager.T("res.quote_none");
             return;
         }
 
@@ -904,13 +1143,17 @@ public sealed class MainForm : XtraForm
             {
                 var avail = _service.GetAvailableVehicles(locId, catId, modelId, _resPickup.DateTime, _resDropoff.DateTime);
                 _lblAvailInfo.Text = avail.Count > 0
-                    ? $"Seçilen tarihlerde bu şubede {avail.Count} uygun araç müsait (Örn: {avail[0].Plate})."
-                    : "Uyarı: Seçilen tarihlerde bu şubede müsait araç kalmadı!";
+                    ? string.Format(LocalizationManager.T("res.avail_ok"), avail.Count, avail[0].Plate)
+                    : LocalizationManager.T("res.avail_none");
+            }
+            else
+            {
+                _lblAvailInfo.Text = LocalizationManager.T("res.avail_hint");
             }
 
             var q = _service.CalculateQuote(catId, _resPickup.DateTime, _resDropoff.DateTime, SelectedExtraKeys(), _resPhone.Text);
             var notes = q.Notes.Count > 0 ? "\n" + string.Join(" | ", q.Notes) : string.Empty;
-            _lblQuoteInfo.Text = $"{q.Days} Gün · Günlük: {q.DailyTotalWithExtras:N0} ₺ · Toplam: {q.Total:N0} ₺{notes}";
+            _lblQuoteInfo.Text = string.Format(LocalizationManager.T("res.quote_fmt"), q.Days, q.DailyTotalWithExtras, q.Total, notes);
         }
         catch (Exception ex)
         {
@@ -922,8 +1165,8 @@ public sealed class MainForm : XtraForm
     {
         ExecuteSafely(() =>
         {
-            if (_resLocation.EditValue is not int locId) throw new ValidationException("Teslim şubesi seçin.");
-            if (_resCategory.EditValue is not int catId) throw new ValidationException("Araç sınıfı seçin.");
+            if (_resLocation.EditValue is not int locId) throw new ValidationException(LocalizationManager.T("res.err_loc"));
+            if (_resCategory.EditValue is not int catId) throw new ValidationException(LocalizationManager.T("res.err_cat"));
             int? modId = _resModel.EditValue is int m && m > 0 ? m : null;
 
             var created = _service.CreateReservation(new ReservationRequest
@@ -942,8 +1185,8 @@ public sealed class MainForm : XtraForm
 
             RefreshAllData();
             XtraMessageBox.Show(
-                $"Rezervasyon başarıyla oluşturuldu!\n\nKod: {created.Code}\nAraç: {created.Plate} · {created.ModelName}\nToplam: {created.Total:N0} ₺",
-                "Rezervasyon Onaylandı",
+                string.Format(LocalizationManager.T("res.created_msg"), created.Code, created.Plate, created.ModelName, created.Total),
+                LocalizationManager.T("res.created_title"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         });
@@ -952,8 +1195,11 @@ public sealed class MainForm : XtraForm
     private void OnCancelReservationClick(object? sender, EventArgs e)
     {
         if (_viewReservations.GetFocusedRow() is not Reservation res) return;
-        if (XtraMessageBox.Show($"{res.Code} kodlu ({res.CustomerName}) rezervasyonu iptal etmek istiyor musunuz?",
-                "İptal Onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (XtraMessageBox.Show(
+                string.Format(LocalizationManager.T("res.cancel_confirm"), res.Code, res.CustomerName),
+                LocalizationManager.T("res.cancel_title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
         ExecuteSafely(() =>
@@ -980,7 +1226,7 @@ public sealed class MainForm : XtraForm
             GENEL TOPLAM     : {r.Total:N0} ₺
             ═══════════════════════════════════════════════
             """;
-        XtraMessageBox.Show(contract, $"Sözleşme · {r.Code}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        XtraMessageBox.Show(contract, $"{r.Code}", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void OnVehicleAddClick(object? sender, EventArgs e)
@@ -1023,8 +1269,11 @@ public sealed class MainForm : XtraForm
     private void OnVehicleDeleteClick(object? sender, EventArgs e)
     {
         if (_selectedVehicleId is null) return;
-        if (XtraMessageBox.Show("Seçili aracı filodan kalıcı olarak silmek istiyor musunuz?",
-                "Silme Onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+        if (XtraMessageBox.Show(
+                LocalizationManager.T("veh.del_confirm"),
+                LocalizationManager.T("veh.del_title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
 
         ExecuteSafely(() =>
@@ -1038,9 +1287,14 @@ public sealed class MainForm : XtraForm
     private void ClearVehicleForm()
     {
         _selectedVehicleId = null;
+        _syncingVehicleSelection = true;
+        _vehModel.EditValue = null;
         _vehPlate.Text = string.Empty;
         _vehYear.Value = 2025;
         _vehStatus.SelectedIndex = 0;
+        _syncingVehicleSelection = false;
+        _picVehicle.Image = null;
+        _lblVehPhotoCaption.Text = LocalizationManager.T("veh.photo_empty");
     }
 
     private void OnUpdateCategoryPriceClick(object? sender, EventArgs e)
@@ -1145,7 +1399,7 @@ public sealed class MainForm : XtraForm
 
         _btnAskAi.Enabled = false;
         _aiPrompt.Text = string.Empty;
-        _aiHistory.Text += $"\r\n[Siz]: {q}\r\n";
+        _aiHistory.Text += $"\r\n[{LocalizationManager.T("ai.you")}]: {q}\r\n";
 
         try
         {
@@ -1155,7 +1409,7 @@ public sealed class MainForm : XtraForm
         }
         catch (Exception ex)
         {
-            _aiHistory.Text += $"[Hata]: {ex.Message}\r\n";
+            _aiHistory.Text += $"[{LocalizationManager.T("ai.err_prefix")}]: {ex.Message}\r\n";
         }
         finally
         {
@@ -1173,11 +1427,15 @@ public sealed class MainForm : XtraForm
         }
         catch (VelloraException vex)
         {
-            XtraMessageBox.Show(vex.Message, "Doğrulama / İş Kuralı Uyarısı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show(vex.Message, LocalizationManager.T("err.validation_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show($"İşlem sırasında beklenmeyen bir hata oluştu:\n{ex.Message}", "Sistem Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(
+                string.Format(LocalizationManager.T("err.system_msg"), ex.Message),
+                LocalizationManager.T("err.system_title"),
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
     }
 }

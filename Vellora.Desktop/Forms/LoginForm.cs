@@ -5,25 +5,34 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 using Vellora.Desktop.Theme;
 
 namespace Vellora.Desktop.Forms;
 
 /// <summary>
-/// DevExpress XtraForm tabanlı yönetici giriş ekranı.
+/// DevExpress XtraForm tabanlı yönetici giriş ekranı (Açık/Koyu tema ve TR/EN/DE dil destekli).
 /// </summary>
 public sealed class LoginForm : XtraForm
 {
     private readonly TextEdit _txtUser;
     private readonly TextEdit _txtPass;
     private readonly LabelControl _lblErr;
+    private readonly LabelControl _lblSub;
+    private readonly LabelControl _lblUserCaption;
+    private readonly LabelControl _lblPassCaption;
+    private readonly SimpleButton _btnLogin;
+    private readonly SimpleButton _btnTheme;
+    private readonly ComboBoxEdit _cmbLang;
+    private bool _syncingLang;
+    private bool _hasError;
 
     public string AuthenticatedUser { get; private set; } = string.Empty;
 
     public LoginForm()
     {
-        Text = "Vellora Rent A Car · Yönetici Girişi";
-        Size = new Size(430, 355);
+        Tag = "surface:bg";
+        Size = new Size(445, 395);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -34,18 +43,46 @@ public sealed class LoginForm : XtraForm
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(28, 22, 28, 22),
+            Padding = new Padding(28, 14, 28, 22),
             ColumnCount = 1,
             RowCount = 7
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+
+        // Üst tercih çubuğu: Dil seçici (TR / EN / DE) + Açık/Koyu mod butonu
+        var topTools = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            Height = 36,
+            Margin = new Padding(0, 0, 0, 6)
+        };
+
+        _cmbLang = new ComboBoxEdit { Width = 64, Height = 30 };
+        _cmbLang.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        _cmbLang.Properties.Items.AddRange(new[] { "TR", "EN", "DE" });
+        _cmbLang.SelectedIndexChanged += (_, _) =>
+        {
+            if (_syncingLang) return;
+            var code = _cmbLang.SelectedItem?.ToString();
+            LocalizationManager.SetLanguage(LocalizationManager.FromCode(code));
+        };
+
+        _btnTheme = UiFactory.CreateButton(string.Empty, null, 112);
+        _btnTheme.Height = 30;
+        _btnTheme.Click += (_, _) => ThemeManager.Toggle();
+
+        topTools.Controls.Add(_cmbLang);
+        topTools.Controls.Add(_btnTheme);
 
         var lblBrand = new LabelControl
         {
             Text = "VELLORA RENT A CAR",
             AutoSizeMode = LabelAutoSizeMode.None,
             Dock = DockStyle.Top,
-            Height = 32
+            Height = 32,
+            Tag = "text:accent"
         };
         lblBrand.Appearance.ForeColor = UiFactory.AccentTeal;
         lblBrand.Appearance.Font = new Font("Segoe UI", 15f, FontStyle.Bold);
@@ -54,63 +91,107 @@ public sealed class LoginForm : XtraForm
         lblBrand.Appearance.Options.UseFont = true;
         lblBrand.Appearance.Options.UseTextOptions = true;
 
-        var lblSub = new LabelControl
+        _lblSub = new LabelControl
         {
-            Text = "Yolun tadını çıkarın · Masaüstü Yönetim Otomasyonu",
             AutoSizeMode = LabelAutoSizeMode.None,
             Dock = DockStyle.Top,
-            Height = 24
+            Height = 24,
+            Tag = "text:muted"
         };
-        lblSub.Appearance.ForeColor = UiFactory.TextMuted;
-        lblSub.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
-        lblSub.Appearance.Options.UseForeColor = true;
-        lblSub.Appearance.Options.UseTextOptions = true;
+        _lblSub.Appearance.ForeColor = UiFactory.TextMuted;
+        _lblSub.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
+        _lblSub.Appearance.Options.UseForeColor = true;
+        _lblSub.Appearance.Options.UseTextOptions = true;
 
         _txtUser = new TextEdit { Dock = DockStyle.Top, Text = "admin" };
-        _txtUser.Properties.NullValuePrompt = "Kullanıcı adı";
-
         _txtPass = new TextEdit { Dock = DockStyle.Top };
         _txtPass.Properties.UseSystemPasswordChar = true;
-        _txtPass.Properties.NullValuePrompt = "Şifre (varsayılan: vellora2025)";
 
         _lblErr = new LabelControl
         {
             Text = string.Empty,
             AutoSizeMode = LabelAutoSizeMode.None,
             Dock = DockStyle.Top,
-            Height = 24
+            Height = 24,
+            Tag = "text:danger"
         };
         _lblErr.Appearance.ForeColor = UiFactory.DangerRed;
         _lblErr.Appearance.Options.UseForeColor = true;
 
-        var btnLogin = UiFactory.CreateButton("Yönetim Paneline Giriş Yap", UiFactory.AccentTeal, 360);
-        btnLogin.Dock = DockStyle.Top;
-        btnLogin.Click += OnLoginClick;
+        _btnLogin = UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 370);
+        _btnLogin.Dock = DockStyle.Top;
+        _btnLogin.Click += OnLoginClick;
 
-        AcceptButton = btnLogin;
+        AcceptButton = _btnLogin;
 
-        var userPanel = WrapField("Kullanıcı Adı", _txtUser);
-        var passPanel = WrapField("Şifre", _txtPass);
+        var (userPanel, lblUser) = WrapField(_txtUser);
+        var (passPanel, lblPass) = WrapField(_txtPass);
+        _lblUserCaption = lblUser;
+        _lblPassCaption = lblPass;
 
-        layout.Controls.Add(lblBrand, 0, 0);
-        layout.Controls.Add(lblSub, 0, 1);
-        layout.Controls.Add(userPanel, 0, 2);
-        layout.Controls.Add(passPanel, 0, 3);
-        layout.Controls.Add(_lblErr, 0, 4);
-        layout.Controls.Add(btnLogin, 0, 5);
+        layout.Controls.Add(topTools, 0, 0);
+        layout.Controls.Add(lblBrand, 0, 1);
+        layout.Controls.Add(_lblSub, 0, 2);
+        layout.Controls.Add(userPanel, 0, 3);
+        layout.Controls.Add(passPanel, 0, 4);
+        layout.Controls.Add(_lblErr, 0, 5);
+        layout.Controls.Add(_btnLogin, 0, 6);
 
         Controls.Add(layout);
+
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        LocalizationManager.LanguageChanged += OnLanguageChanged;
+        FormClosed += (_, _) =>
+        {
+            ThemeManager.ThemeChanged -= OnThemeChanged;
+            LocalizationManager.LanguageChanged -= OnLanguageChanged;
+        };
+
+        ApplyLanguage();
+        ApplyTheme();
     }
 
-    private static Panel WrapField(string caption, Control editor)
+    private static (Panel Panel, LabelControl Caption) WrapField(Control editor)
     {
         var p = new Panel { Dock = DockStyle.Top, Height = 54, Padding = new Padding(0, 4, 0, 4) };
-        var lbl = UiFactory.CreateFieldLabel(caption);
+        var lbl = UiFactory.CreateFieldLabel(string.Empty);
         lbl.Dock = DockStyle.Top;
         editor.Dock = DockStyle.Bottom;
         p.Controls.Add(editor);
         p.Controls.Add(lbl);
-        return p;
+        return (p, lbl);
+    }
+
+    private void OnThemeChanged(AppThemeMode _) => ApplyTheme();
+    private void OnLanguageChanged(AppLanguage _) => ApplyLanguage();
+
+    private void ApplyTheme()
+    {
+        _btnTheme.Text = ThemeManager.CurrentMode == AppThemeMode.Dark
+            ? LocalizationManager.T("theme.to_light")
+            : LocalizationManager.T("theme.to_dark");
+        ThemeManager.ApplyToControlTree(this);
+    }
+
+    private void ApplyLanguage()
+    {
+        _syncingLang = true;
+        _cmbLang.SelectedItem = LocalizationManager.ToCode(LocalizationManager.Current).ToUpperInvariant();
+        _syncingLang = false;
+
+        Text = LocalizationManager.T("login.form_title");
+        _lblSub.Text = LocalizationManager.T("login.subtitle");
+        _lblUserCaption.Text = LocalizationManager.T("login.user_lbl");
+        _txtUser.Properties.NullValuePrompt = LocalizationManager.T("login.user_hint");
+        _lblPassCaption.Text = LocalizationManager.T("login.pass_lbl");
+        _txtPass.Properties.NullValuePrompt = LocalizationManager.T("login.pass_hint");
+        _btnLogin.Text = LocalizationManager.T("login.submit");
+        _btnTheme.Text = ThemeManager.CurrentMode == AppThemeMode.Dark
+            ? LocalizationManager.T("theme.to_light")
+            : LocalizationManager.T("theme.to_dark");
+
+        if (_hasError)
+            _lblErr.Text = LocalizationManager.T("login.error");
     }
 
     private void OnLoginClick(object? sender, EventArgs e)
@@ -125,7 +206,8 @@ public sealed class LoginForm : XtraForm
             return;
         }
 
-        _lblErr.Text = "Kullanıcı adı veya şifre hatalı.";
+        _hasError = true;
+        _lblErr.Text = LocalizationManager.T("login.error");
         _txtPass.SelectAll();
         _txtPass.Focus();
     }

@@ -123,6 +123,7 @@ public sealed class Vehicle : BaseEntity
     public int ModelId { get; set; }
     public string ModelName { get; set; } = string.Empty;
     public string Color { get; set; } = string.Empty;
+    public string Image { get; set; } = "images/hero-sedan.png";
     public int CategoryId { get; set; }
     public string CategoryName { get; set; } = string.Empty;
     public int DailyPrice { get; set; }

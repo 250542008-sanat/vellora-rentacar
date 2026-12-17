@@ -270,7 +270,8 @@ public sealed class VehicleRepository : IRepository<Vehicle>
                    v.location_id, l.name, v.plate, v.year, v.status,
                    EXISTS (SELECT 1 FROM reservations r
                            WHERE r.vehicle_id = v.id AND r.status = 'active'
-                             AND r.pickup_date <= $today AND r.dropoff_date > $today) AS rented_today
+                             AND r.pickup_date <= $today AND r.dropoff_date > $today) AS rented_today,
+                   m.image
             FROM vehicles v
             JOIN models m ON m.id = v.model_id
             JOIN categories c ON c.id = m.category_id
@@ -296,7 +297,8 @@ public sealed class VehicleRepository : IRepository<Vehicle>
                 Plate = r.GetString(9),
                 Year = r.GetInt32(10),
                 Status = r.GetString(11) == "maintenance" ? VehicleStatus.Maintenance : VehicleStatus.Active,
-                IsRentedToday = r.GetInt32(12) == 1
+                IsRentedToday = r.GetInt32(12) == 1,
+                Image = r.IsDBNull(13) ? "images/hero-sedan.png" : r.GetString(13)
             });
         }
         return list;

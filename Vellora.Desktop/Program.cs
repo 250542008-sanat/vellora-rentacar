@@ -1,11 +1,10 @@
-using System.Drawing;
 using System.Windows.Forms;
-using DevExpress.LookAndFeel;
 using DevExpress.Skins;
 using Vellora.Core.AI;
 using Vellora.Core.Data;
 using Vellora.Core.Services;
 using Vellora.Desktop.Forms;
+using Vellora.Desktop.Theme;
 
 namespace Vellora.Desktop;
 
@@ -16,16 +15,15 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        // DevExpress koyu tema (tüm 22.x / 23.x / 24.x / 25.x sürümleriyle uyumlu)
         SkinManager.EnableFormSkins();
-        try
-        {
-            UserLookAndFeel.Default.SetSkinStyle("Office 2019 Black");
-        }
-        catch
-        {
-            // Yedek varsayılan tema
-        }
+
+        var prefs = AppPreferences.Load();
+        LocalizationManager.SetLanguage(LocalizationManager.FromCode(prefs.Language), persist: false);
+        ThemeManager.Apply(
+            string.Equals(prefs.Theme, "light", StringComparison.OrdinalIgnoreCase)
+                ? AppThemeMode.Light
+                : AppThemeMode.Dark,
+            persist: false);
 
         try
         {
@@ -42,10 +40,14 @@ internal static class Program
         catch (Exception ex)
         {
             DevExpress.XtraEditors.XtraMessageBox.Show(
-                $"Uygulama başlatılırken beklenmeyen bir hata oluştu:\n{ex.Message}",
-                "Vellora Hata",
+                $"{LocalizationManager.T("err.system_msg").Replace("{0}", ex.Message)}",
+                LocalizationManager.T("err.system_title"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
+        }
+        finally
+        {
+            VehicleImageCache.Clear();
         }
     }
 }

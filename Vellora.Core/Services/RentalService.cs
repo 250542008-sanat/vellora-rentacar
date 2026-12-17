@@ -87,7 +87,7 @@ public sealed class RentalService
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT v.id, v.model_id, m.name, m.color, c.id, c.name, c.daily_price,
-                   v.location_id, l.name, v.plate, v.year
+                   v.location_id, l.name, v.plate, v.year, m.image
             FROM vehicles v
             JOIN models m ON m.id = v.model_id
             JOIN categories c ON c.id = m.category_id
@@ -126,7 +126,8 @@ public sealed class RentalService
                 LocationName = r.GetString(8),
                 Plate = r.GetString(9),
                 Year = r.GetInt32(10),
-                Status = VehicleStatus.Active
+                Status = VehicleStatus.Active,
+                Image = r.IsDBNull(11) ? "images/hero-sedan.png" : r.GetString(11)
             });
         }
         return list;
