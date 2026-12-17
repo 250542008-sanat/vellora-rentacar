@@ -24,7 +24,8 @@ public enum VehicleStatus
 public enum ReservationStatus
 {
     Active,
-    Cancelled
+    Cancelled,
+    Completed
 }
 
 public enum ExtraChargeType

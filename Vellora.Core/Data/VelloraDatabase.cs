@@ -203,6 +203,66 @@ public sealed class VelloraDatabase
             WHERE customer_name IS NULL OR TRIM(customer_name) = '';
             """;
         backfill.ExecuteNonQuery();
+
+        // Eski veritabanlarında status CHECK kısıtı yalnızca ('active','cancelled') içeriyorsa 'completed' desteği için şemayı güncelle
+        using var schemaCheck = conn.CreateCommand();
+        schemaCheck.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'reservations';";
+        var tableSql = schemaCheck.ExecuteScalar() as string ?? string.Empty;
+        if (!tableSql.Contains("'completed'", StringComparison.OrdinalIgnoreCase))
+        {
+            using (var fkOff = conn.CreateCommand())
+            {
+                fkOff.CommandText = "PRAGMA foreign_keys = OFF;";
+                fkOff.ExecuteNonQuery();
+            }
+
+            try
+            {
+                using var tx = conn.BeginTransaction();
+                using (var rebuild = conn.CreateCommand())
+                {
+                    rebuild.Transaction = tx;
+                    rebuild.CommandText = """
+                        CREATE TABLE reservations_new (
+                          id               INTEGER PRIMARY KEY,
+                          code             TEXT NOT NULL UNIQUE,
+                          customer_id      INTEGER NOT NULL REFERENCES customers(id),
+                          customer_name    TEXT,
+                          vehicle_id       INTEGER NOT NULL REFERENCES vehicles(id),
+                          pickup_date      TEXT NOT NULL,
+                          dropoff_date     TEXT NOT NULL,
+                          days             INTEGER NOT NULL,
+                          daily_rate       INTEGER NOT NULL,
+                          extras_total     INTEGER NOT NULL,
+                          discount         INTEGER NOT NULL,
+                          total            INTEGER NOT NULL,
+                          delivery_address TEXT,
+                          payment_method   TEXT NOT NULL DEFAULT 'online_card',
+                          payment_status   TEXT NOT NULL DEFAULT 'paid',
+                          card_last4       TEXT,
+                          status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled','completed')),
+                          created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+                          cancelled_at     TEXT,
+                          CHECK (dropoff_date > pickup_date)
+                        );
+                        INSERT INTO reservations_new (id, code, customer_id, customer_name, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address, payment_method, payment_status, card_last4, status, created_at, cancelled_at)
+                        SELECT id, code, customer_id, customer_name, vehicle_id, pickup_date, dropoff_date, days, daily_rate, extras_total, discount, total, delivery_address, payment_method, payment_status, card_last4, status, created_at, cancelled_at FROM reservations;
+                        DROP TABLE reservations;
+                        ALTER TABLE reservations_new RENAME TO reservations;
+                        CREATE INDEX IF NOT EXISTS idx_res_vehicle ON reservations (vehicle_id, status, pickup_date, dropoff_date);
+                        CREATE INDEX IF NOT EXISTS idx_res_customer ON reservations (customer_id);
+                        """;
+                    rebuild.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }
+            finally
+            {
+                using var fkOn = conn.CreateCommand();
+                fkOn.CommandText = "PRAGMA foreign_keys = ON;";
+                fkOn.ExecuteNonQuery();
+            }
+        }
     }
 
     private static void EnsureElazigLocationsAndAccessories(SqliteConnection conn)

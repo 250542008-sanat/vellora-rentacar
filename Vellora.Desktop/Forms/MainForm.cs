@@ -2,6 +2,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using DevExpress.Utils;
+using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
@@ -43,6 +44,7 @@ public sealed class MainForm : XtraForm
 
     // Bölücüler (ekran açıldıktan sonra tam genişlik oranıyla ayarlanır)
     private SplitContainer _splitDash = null!;
+    private SplitContainer _splitDashLeft = null!;
     private SplitContainer _splitRes = null!;
     private SplitContainer _splitVeh = null!;
     private SplitContainer _splitCatMain = null!;
@@ -61,6 +63,10 @@ public sealed class MainForm : XtraForm
     private GridView _viewCatSummary = null!;
     private GridControl _gridRecentRes = null!;
     private GridView _viewRecentRes = null!;
+    private ChartControl _chartFleet = null!;
+    private SimpleButton _btnChartMode = null!;
+    private bool _chartShowRevenue;
+    private IReadOnlyList<CategoryRevenueRow> _lastBreakdown = Array.Empty<CategoryRevenueRow>();
 
     // Rezervasyon sekmesi kontrolleri
     private TextEdit _resName = null!;
@@ -194,6 +200,7 @@ public sealed class MainForm : XtraForm
             ? LocalizationManager.T("theme.to_light")
             : LocalizationManager.T("theme.to_dark");
         ThemeManager.ApplyToControlTree(this);
+        RefreshDashboardChart();
     }
 
     private void ApplyLanguage()
@@ -254,6 +261,7 @@ public sealed class MainForm : XtraForm
         UpdateReservationPhotoPreview();
         if (_selectedVehicleId is null && _vehModel.EditValue is null)
             _lblVehPhotoCaption.Text = LocalizationManager.T("veh.photo_empty");
+        RefreshDashboardChart();
     }
 
     private void UpdateHeaderMeta()
@@ -264,6 +272,7 @@ public sealed class MainForm : XtraForm
     private void ApplySplitterWidths()
     {
         SafeSplit(_splitDash, 500);
+        SafeSplit(_splitDashLeft, 245);
         SafeSplit(_splitRes, 395);
         SafeSplit(_splitVeh, 365);
         SafeSplit(_splitCatMain, 215);
@@ -422,6 +431,8 @@ public sealed class MainForm : XtraForm
         kpiGrid.Controls.Add(c6, 5, 0);
 
         _splitDash = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, FixedPanel = FixedPanel.Panel1 };
+        _splitDashLeft = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel1 };
+
         var grpCat = Reg(new GroupControl { Dock = DockStyle.Fill }, "dash.grp_cat");
         (_gridCatSummary, _viewCatSummary) = UiFactory.CreateGrid(showFindPanel: false);
         ConfigureColumns(_viewCatSummary,
@@ -431,6 +442,26 @@ public sealed class MainForm : XtraForm
             ("ReservationCount", "col.res_count", 85),
             ("Revenue", "col.revenue", 105));
         grpCat.Controls.Add(_gridCatSummary);
+
+        var grpChart = Reg(new GroupControl { Dock = DockStyle.Fill }, "dash.grp_chart");
+        var chartBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 4, 6, 2) };
+        _btnChartMode = UiFactory.CreateButton(string.Empty, null, 175);
+        _btnChartMode.Height = 28;
+        _btnChartMode.Click += (_, _) =>
+        {
+            _chartShowRevenue = !_chartShowRevenue;
+            RefreshDashboardChart();
+        };
+        chartBar.Controls.Add(_btnChartMode);
+
+        _chartFleet = new ChartControl { Dock = DockStyle.Fill };
+        _chartFleet.BorderOptions.Visibility = DefaultBoolean.False;
+        _chartFleet.Legend.Visibility = DefaultBoolean.False;
+        grpChart.Controls.Add(_chartFleet);
+        grpChart.Controls.Add(chartBar);
+
+        _splitDashLeft.Panel1.Controls.Add(grpCat);
+        _splitDashLeft.Panel2.Controls.Add(grpChart);
 
         var grpRec = Reg(new GroupControl { Dock = DockStyle.Fill }, "dash.grp_recent");
         (_gridRecentRes, _viewRecentRes) = UiFactory.CreateGrid(showFindPanel: false);
@@ -443,9 +474,10 @@ public sealed class MainForm : XtraForm
             ("PickupDate", "col.pickup", 90),
             ("Days", "col.days", 55),
             ("Total", "col.total", 95));
+        _viewRecentRes.RowStyle += OnReservationRowStyle;
         grpRec.Controls.Add(_gridRecentRes);
 
-        _splitDash.Panel1.Controls.Add(grpCat);
+        _splitDash.Panel1.Controls.Add(_splitDashLeft);
         _splitDash.Panel2.Controls.Add(grpRec);
 
         root.Controls.Add(kpiGrid, 0, 0);
@@ -544,6 +576,7 @@ public sealed class MainForm : XtraForm
 
         var grpList = Reg(new GroupControl { Dock = DockStyle.Fill }, "res.grp_list");
         (_gridReservations, _viewReservations) = UiFactory.CreateGrid();
+        _viewReservations.RowStyle += OnReservationRowStyle;
         ConfigureColumns(_viewReservations,
             ("Code", "col.code", 95),
             ("StatusDisplay", "col.status", 85),
@@ -557,12 +590,15 @@ public sealed class MainForm : XtraForm
             ("Days", "col.days", 55),
             ("Total", "col.total", 95));
 
-        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
+        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(6) };
+
+        var btnCompleteRes = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 185), "res.btn_complete");
+        btnCompleteRes.Click += OnCompleteReservationClick;
 
         var btnCancelRes = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 215), "res.btn_cancel");
         btnCancelRes.Click += OnCancelReservationClick;
 
-        var btnContract = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 180), "res.btn_contract");
+        var btnContract = Reg(UiFactory.CreateButton(string.Empty, null, 180), "res.btn_contract");
         btnContract.Click += OnShowContractSummaryClick;
 
         var btnPrint = Reg(UiFactory.CreateButton(string.Empty, null, 145), "res.btn_print");
@@ -571,7 +607,7 @@ public sealed class MainForm : XtraForm
         var btnExport = Reg(UiFactory.CreateButton(string.Empty, null, 155), "res.btn_export");
         btnExport.Click += (_, _) => UiFactory.ExportGridToExcel(_gridReservations, "Vellora_Rezervasyonlar.xlsx");
 
-        actionBar.Controls.AddRange(new Control[] { btnCancelRes, btnContract, btnPrint, btnExport });
+        actionBar.Controls.AddRange(new Control[] { btnCompleteRes, btnCancelRes, btnContract, btnPrint, btnExport });
         grpList.Controls.Add(_gridReservations);
         grpList.Controls.Add(actionBar);
 
@@ -653,6 +689,7 @@ public sealed class MainForm : XtraForm
 
         var grpGrid = Reg(new GroupControl { Dock = DockStyle.Fill }, "veh.grp_grid");
         (_gridVehicles, _viewVehicles) = UiFactory.CreateGrid();
+        _viewVehicles.RowStyle += OnVehicleRowStyle;
         ConfigureColumns(_viewVehicles,
             ("Plate", "col.plate", 105),
             ("CategoryName", "col.cat_name", 135),
@@ -1029,7 +1066,9 @@ public sealed class MainForm : XtraForm
             _kpiMaint.Text = summary.InMaintenance.ToString();
             _kpiActiveRes.Text = summary.ActiveReservations.ToString();
             _kpiRevenue.Text = $"{summary.ActiveRevenue:N0} ₺";
+            _lastBreakdown = summary.CategoryBreakdown;
             _gridCatSummary.DataSource = summary.CategoryBreakdown;
+            RefreshDashboardChart();
 
             var reservations = _service.GetAllReservations();
             _gridRecentRes.DataSource = reservations.Take(12).ToList();
@@ -1059,7 +1098,7 @@ public sealed class MainForm : XtraForm
                 _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
             }
 
-            _lastSyncSignature = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            _lastSyncSignature = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}:{summary.ActiveRevenue}";
 
             BindReservationModelFilter();
             UpdateLiveQuoteAndAvailability();
@@ -1078,7 +1117,7 @@ public sealed class MainForm : XtraForm
         {
             var summary = _service.GetDashboardSummary();
             var messages = _service.Messages.GetAll();
-            var sig = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            var sig = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}:{summary.ActiveRevenue}";
             if (sig == _lastSyncSignature) return;
             _lastSyncSignature = sig;
             RefreshMessagesAndStatsOnly();
@@ -1100,7 +1139,9 @@ public sealed class MainForm : XtraForm
             _kpiMaint.Text = summary.InMaintenance.ToString();
             _kpiActiveRes.Text = summary.ActiveReservations.ToString();
             _kpiRevenue.Text = $"{summary.ActiveRevenue:N0} ₺";
+            _lastBreakdown = summary.CategoryBreakdown;
             _gridCatSummary.DataSource = summary.CategoryBreakdown;
+            RefreshDashboardChart();
 
             var reservations = _service.GetAllReservations();
             _gridRecentRes.DataSource = reservations.Take(12).ToList();
@@ -1114,7 +1155,7 @@ public sealed class MainForm : XtraForm
                 var sm = messages[0];
                 _msgDetailBox.Text = $"[{sm.CreatedAt}]  {sm.SenderName} ({sm.Phone})\r\n────────────────────────────────────────\r\n{sm.MessageText.Replace("  |  ", "\r\n\r\n")}";
             }
-            _lastSyncSignature = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}";
+            _lastSyncSignature = $"{summary.SupportMessages}:{(messages.Count > 0 ? messages[0].Id : 0)}:{summary.ActiveReservations}:{summary.CancelledReservations}:{summary.ActiveRevenue}";
         });
     }
 
@@ -1215,6 +1256,228 @@ public sealed class MainForm : XtraForm
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         });
+    }
+
+    private void RefreshDashboardChart()
+    {
+        if (_chartFleet is null || _btnChartMode is null) return;
+
+        _btnChartMode.Text = _chartShowRevenue
+            ? LocalizationManager.T("dash.chart_mode_rev")
+            : LocalizationManager.T("dash.chart_mode_fleet");
+
+        var pal = ThemeManager.Current;
+        _chartFleet.BeginInit();
+        try
+        {
+            _chartFleet.BackColor = pal.Card;
+            _chartFleet.Series.Clear();
+
+            var seriesName = _chartShowRevenue
+                ? LocalizationManager.T("dash.chart_series_rev")
+                : LocalizationManager.T("dash.chart_series_fleet");
+            var series = new Series(seriesName, ViewType.Bar)
+            {
+                LabelsVisibility = DefaultBoolean.True
+            };
+
+            foreach (var row in _lastBreakdown)
+            {
+                double val = _chartShowRevenue ? row.Revenue : row.ActiveVehicles;
+                series.Points.Add(new SeriesPoint(row.CategoryName, val));
+            }
+
+            if (series.View is SideBySideBarSeriesView barView)
+            {
+                barView.Color = _chartShowRevenue ? pal.AccentCyan : pal.AccentTeal;
+                barView.FillStyle.FillMode = FillMode.Solid;
+            }
+
+            series.Label.TextColor = pal.TextPrimary;
+            series.Label.BackColor = Color.Transparent;
+            series.Label.Border.Visibility = DefaultBoolean.False;
+            series.Label.TextPattern = _chartShowRevenue ? "{V:N0} ₺" : "{V:N0}";
+
+            _chartFleet.Series.Add(series);
+
+            if (_chartFleet.Diagram is XYDiagram diag)
+            {
+                diag.DefaultPane.BackColor = pal.Card;
+                diag.DefaultPane.BorderVisible = false;
+                diag.AxisX.Label.Angle = -18;
+                diag.AxisX.Label.TextColor = pal.TextMuted;
+                diag.AxisY.Label.TextColor = pal.TextMuted;
+                diag.AxisY.Label.TextPattern = _chartShowRevenue ? "{V:N0} ₺" : "{V:N0}";
+                diag.AxisY.GridLines.Color = Color.FromArgb(42, pal.TextMuted);
+            }
+        }
+        finally
+        {
+            _chartFleet.EndInit();
+        }
+    }
+
+    private void OnVehicleRowStyle(object sender, RowStyleEventArgs e)
+    {
+        if (e.RowHandle < 0 || sender is not GridView view) return;
+        if (e.RowHandle == view.FocusedRowHandle) return;
+        if (view.GetRow(e.RowHandle) is not Vehicle v) return;
+
+        bool dark = ThemeManager.CurrentMode == AppThemeMode.Dark;
+        if (v.Status == VehicleStatus.Maintenance)
+        {
+            e.Appearance.BackColor = dark ? Color.FromArgb(62, 42, 18) : Color.FromArgb(255, 243, 224);
+            e.Appearance.ForeColor = dark ? Color.FromArgb(253, 186, 116) : Color.FromArgb(154, 52, 18);
+            e.HighPriority = true;
+        }
+        else if (v.IsRentedToday)
+        {
+            e.Appearance.BackColor = dark ? Color.FromArgb(16, 48, 62) : Color.FromArgb(224, 242, 254);
+            e.Appearance.ForeColor = dark ? Color.FromArgb(125, 211, 252) : Color.FromArgb(7, 89, 133);
+            e.HighPriority = true;
+        }
+    }
+
+    private void OnReservationRowStyle(object sender, RowStyleEventArgs e)
+    {
+        if (e.RowHandle < 0 || sender is not GridView view) return;
+        if (e.RowHandle == view.FocusedRowHandle) return;
+        if (view.GetRow(e.RowHandle) is not Reservation r) return;
+
+        bool dark = ThemeManager.CurrentMode == AppThemeMode.Dark;
+        if (r.Status == ReservationStatus.Cancelled)
+        {
+            e.Appearance.BackColor = dark ? Color.FromArgb(58, 24, 28) : Color.FromArgb(254, 226, 226);
+            e.Appearance.ForeColor = dark ? Color.FromArgb(252, 165, 165) : Color.FromArgb(153, 27, 27);
+            e.HighPriority = true;
+        }
+        else if (r.Status == ReservationStatus.Completed)
+        {
+            e.Appearance.BackColor = dark ? Color.FromArgb(20, 52, 42) : Color.FromArgb(220, 252, 231);
+            e.Appearance.ForeColor = dark ? Color.FromArgb(110, 231, 183) : Color.FromArgb(22, 101, 52);
+            e.HighPriority = true;
+        }
+    }
+
+    private void OnCompleteReservationClick(object? sender, EventArgs e)
+    {
+        if (_viewReservations.GetFocusedRow() is not Reservation res) return;
+        if (res.Status != ReservationStatus.Active)
+        {
+            ExecuteSafely(() => _service.CompleteReservation(res.Code, 0));
+            return;
+        }
+
+        if (!ShowCompleteRentalDialog(res, out int lateDays)) return;
+
+        ExecuteSafely(() =>
+        {
+            var receipt = _service.CompleteReservation(res.Code, lateDays);
+            RefreshAllData();
+            XtraMessageBox.Show(
+                string.Format(
+                    LocalizationManager.T("res.comp_done_msg"),
+                    receipt.Code, receipt.Plate, receipt.CustomerName,
+                    receipt.BaseTotal, receipt.LateDays, receipt.LatePenalty,
+                    receipt.NetAmount, receipt.VatAmount, receipt.FinalTotal),
+                LocalizationManager.T("res.comp_done_title"),
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        });
+    }
+
+    private bool ShowCompleteRentalDialog(Reservation res, out int lateDays)
+    {
+        lateDays = 0;
+        using var dlg = new XtraForm
+        {
+            Tag = "surface:bg",
+            Text = LocalizationManager.T("res.comp_title"),
+            Size = new Size(475, 305),
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false
+        };
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(18),
+            ColumnCount = 1,
+            RowCount = 5
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        for (int i = 0; i < 4; i++) root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        var lblInfo = new LabelControl
+        {
+            Text = string.Format(LocalizationManager.T("res.comp_info"), res.Code, res.CustomerName, res.Plate, res.Total, res.DailyRate),
+            AutoSizeMode = LabelAutoSizeMode.Vertical,
+            Width = 415,
+            Tag = "text:primary",
+            Margin = new Padding(0, 0, 0, 10)
+        };
+        lblInfo.Appearance.Font = new Font("Segoe UI", 9.5f);
+        lblInfo.Appearance.Options.UseFont = true;
+
+        var lblLate = UiFactory.CreateFieldLabel(LocalizationManager.T("res.comp_late_lbl"));
+
+        var spinLate = new SpinEdit { Width = 150, Value = 0, Margin = new Padding(0, 4, 0, 10) };
+        spinLate.Properties.MinValue = 0;
+        spinLate.Properties.MaxValue = 60;
+        spinLate.Properties.IsFloatValue = false;
+
+        var lblPreview = new LabelControl
+        {
+            AutoSizeMode = LabelAutoSizeMode.Vertical,
+            Width = 415,
+            Tag = "text:accent",
+            Margin = new Padding(0, 0, 0, 12)
+        };
+        lblPreview.Appearance.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+        lblPreview.Appearance.Options.UseFont = true;
+
+        void UpdatePreview()
+        {
+            int ld = (int)spinLate.Value;
+            int pen = (int)Math.Round(ld * res.DailyRate * 1.5m, MidpointRounding.AwayFromZero);
+            lblPreview.Text = string.Format(LocalizationManager.T("res.comp_preview"), pen, res.Total + pen);
+        }
+        spinLate.EditValueChanged += (_, _) => UpdatePreview();
+        UpdatePreview();
+
+        var btnRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false
+        };
+        var btnOk = UiFactory.CreateButton(LocalizationManager.T("res.comp_ok"), UiFactory.AccentTeal, 185);
+        btnOk.DialogResult = DialogResult.OK;
+        var btnCancel = UiFactory.CreateButton(LocalizationManager.T("res.comp_cancel"), null, 110);
+        btnCancel.Margin = new Padding(0, 0, 8, 0);
+        btnCancel.DialogResult = DialogResult.Cancel;
+
+        btnRow.Controls.Add(btnOk);
+        btnRow.Controls.Add(btnCancel);
+
+        dlg.AcceptButton = btnOk;
+        dlg.CancelButton = btnCancel;
+
+        root.Controls.Add(lblInfo, 0, 0);
+        root.Controls.Add(lblLate, 0, 1);
+        root.Controls.Add(spinLate, 0, 2);
+        root.Controls.Add(lblPreview, 0, 3);
+        root.Controls.Add(btnRow, 0, 4);
+        dlg.Controls.Add(root);
+
+        ThemeManager.ApplyToControlTree(dlg);
+
+        if (dlg.ShowDialog(this) != DialogResult.OK) return false;
+        lateDays = (int)spinLate.Value;
+        return true;
     }
 
     private void OnCancelReservationClick(object? sender, EventArgs e)

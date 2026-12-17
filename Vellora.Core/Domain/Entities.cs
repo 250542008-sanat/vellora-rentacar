@@ -283,7 +283,12 @@ public sealed class Reservation : BaseEntity
         ? "Teslimatta POS"
         : (!string.IsNullOrWhiteSpace(CardLast4) ? $"Online Kart (•••• {CardLast4})" : "Online Ödendi");
 
-    public string StatusDisplay => Status == ReservationStatus.Active ? "Aktif" : "İptal Edildi";
+    public string StatusDisplay => Status switch
+    {
+        ReservationStatus.Active => "Aktif",
+        ReservationStatus.Completed => "Tamamlandı",
+        _ => "İptal Edildi"
+    };
 
     public DateTime FreeCancelDeadline => PickupDate.Date.AddHours(10).AddHours(-24);
     public bool IsFreeCancellable => Status == ReservationStatus.Active && DateTime.Now <= FreeCancelDeadline;

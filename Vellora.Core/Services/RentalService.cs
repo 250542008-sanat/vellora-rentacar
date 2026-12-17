@@ -16,6 +16,18 @@ public sealed record CategoryRevenueRow(
     int Revenue
 );
 
+public sealed record CompletionReceipt(
+    string Code,
+    string Plate,
+    string CustomerName,
+    int BaseTotal,
+    int LateDays,
+    int LatePenalty,
+    int FinalTotal,
+    int NetAmount,
+    int VatAmount
+);
+
 public sealed record DashboardSummary(
     int TotalVehicles,
     int AvailableToday,
@@ -344,7 +356,12 @@ public sealed class RentalService
                 Discount = r.GetInt32(16),
                 Total = r.GetInt32(17),
                 DeliveryAddress = r.IsDBNull(18) ? null : r.GetString(18),
-                Status = r.GetString(19) == "cancelled" ? ReservationStatus.Cancelled : ReservationStatus.Active,
+                Status = r.GetString(19) switch
+                {
+                    "cancelled" => ReservationStatus.Cancelled,
+                    "completed" => ReservationStatus.Completed,
+                    _ => ReservationStatus.Active
+                },
                 CreatedAt = r.GetString(20),
                 CancelledAt = r.IsDBNull(21) ? null : r.GetString(21),
                 ExtrasSummary = r.GetString(22),
@@ -363,6 +380,8 @@ public sealed class RentalService
 
         if (res.Status == ReservationStatus.Cancelled)
             throw new ConflictException("Bu rezervasyon zaten iptal edilmiş.");
+        if (res.Status == ReservationStatus.Completed)
+            throw new ConflictException("Tamamlanmış bir rezervasyon iptal edilemez.");
 
         if (!adminOverride && !res.IsFreeCancellable)
             throw new ConflictException("Ücretsiz iptal süresi (alıştan 24 saat önce) geçti.");
@@ -372,6 +391,43 @@ public sealed class RentalService
         cmd.CommandText = "UPDATE reservations SET status = 'cancelled', cancelled_at = datetime('now') WHERE id = $id;";
         cmd.Parameters.AddWithValue("$id", res.Id);
         cmd.ExecuteNonQuery();
+    }
+
+    public CompletionReceipt CompleteReservation(string code, int lateDays = 0)
+    {
+        if (lateDays < 0 || lateDays > 60)
+            throw new ValidationException("Geç teslim günü 0 ile 60 arasında olmalıdır.");
+
+        var res = GetAllReservations().FirstOrDefault(r => string.Equals(r.Code, code.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? throw new NotFoundException("Rezervasyon bulunamadı.");
+
+        if (res.Status == ReservationStatus.Cancelled)
+            throw new ConflictException("İptal edilmiş rezervasyon tamamlanamaz.");
+        if (res.Status == ReservationStatus.Completed)
+            throw new ConflictException("Bu rezervasyon zaten tamamlanmış.");
+
+        int latePenalty = (int)Math.Round(lateDays * res.DailyRate * 1.5m, MidpointRounding.AwayFromZero);
+        int finalTotal = res.Total + latePenalty;
+        int netAmount = (int)Math.Round(finalTotal / 1.20m, MidpointRounding.AwayFromZero);
+        int vatAmount = finalTotal - netAmount;
+
+        using var conn = _db.OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE reservations SET status = 'completed', total = $tot, payment_status = 'paid' WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$tot", finalTotal);
+        cmd.Parameters.AddWithValue("$id", res.Id);
+        cmd.ExecuteNonQuery();
+
+        return new CompletionReceipt(
+            Code: res.Code,
+            Plate: res.Plate,
+            CustomerName: res.CustomerName,
+            BaseTotal: res.Total,
+            LateDays: lateDays,
+            LatePenalty: latePenalty,
+            FinalTotal: finalTotal,
+            NetAmount: netAmount,
+            VatAmount: vatAmount);
     }
 
     public DashboardSummary GetDashboardSummary()
@@ -388,9 +444,10 @@ public sealed class RentalService
         int avail = Math.Max(0, totalVeh - maint - rented);
 
         var activeRes = reservations.Where(r => r.Status == ReservationStatus.Active).ToList();
+        var earnedRes = reservations.Where(r => r.Status != ReservationStatus.Cancelled).ToList();
         var revByCat = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in categories) revByCat[c.Name] = 0;
-        foreach (var r in activeRes)
+        foreach (var r in earnedRes)
         {
             revByCat[r.CategoryName] = revByCat.GetValueOrDefault(r.CategoryName) + r.Total;
         }
@@ -399,7 +456,7 @@ public sealed class RentalService
             CategoryName: c.Name,
             DailyPrice: c.DailyPrice,
             ActiveVehicles: c.ActiveFleetCount,
-            ReservationCount: activeRes.Count(r => r.CategoryName == c.Name),
+            ReservationCount: earnedRes.Count(r => r.CategoryName == c.Name),
             Revenue: revByCat.GetValueOrDefault(c.Name)
         )).ToList();
 
@@ -409,9 +466,9 @@ public sealed class RentalService
             RentedToday: rented,
             InMaintenance: maint,
             ActiveReservations: activeRes.Count,
-            CancelledReservations: reservations.Count - activeRes.Count,
+            CancelledReservations: reservations.Count(r => r.Status == ReservationStatus.Cancelled),
             TotalCustomers: customers.Count,
-            ActiveRevenue: activeRes.Sum(r => r.Total),
+            ActiveRevenue: earnedRes.Sum(r => r.Total),
             SupportMessages: messages.Count,
             RevenueByCategory: revByCat,
             CategoryBreakdown: breakdown

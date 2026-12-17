@@ -136,7 +136,42 @@ try
         Assert(answer.Contains("Antalya"), "Antalya'daki bakımdaki araçları raporlamalı");
     });
 
-    Console.WriteLine($"\nTüm C# testleri başarıyla geçti ({passed}/6)!");
+    Check("7. Kiralama tamamlama, geç teslim cezası, KDV ve müsaitliğe dönüş", () =>
+    {
+        var pick = DateTime.Today.AddDays(20);
+        while (pick.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) pick = pick.AddDays(1);
+        var luks = svc.Categories.GetAll().First(c => c.Slug == "luks");
+        var luksModel = svc.Models.GetAll().First(m => m.CategoryId == luks.Id);
+
+        var res = svc.CreateReservation(new ReservationRequest
+        {
+            CustomerFullName = "Selin Aydın",
+            CustomerPhone = "0536 888 77 66",
+            LocationId = 3,
+            CategoryId = luks.Id,
+            ModelId = luksModel.Id,
+            PickupDate = pick,
+            DropoffDate = pick.AddDays(2)
+        });
+
+        Assert(svc.GetAvailableVehicles(3, luks.Id, luksModel.Id, pick, pick.AddDays(2)).Count == 0,
+            "Kiralanan tek araç dolu görünmeli");
+
+        var receipt = svc.CompleteReservation(res.Code, lateDays: 2);
+        int expectedPenalty = (int)Math.Round(2 * luks.DailyPrice * 1.5m, MidpointRounding.AwayFromZero);
+        Assert(receipt.LatePenalty == expectedPenalty, "2 gün geç teslim cezası 1.5x günlük tarife olmalı");
+        Assert(receipt.FinalTotal == receipt.BaseTotal + expectedPenalty, "Son toplam gecikme cezasını içermeli");
+        Assert(receipt.NetAmount + receipt.VatAmount == receipt.FinalTotal, "KDV dahil toplam KDV+Net toplamına eşit olmalı");
+
+        var reloaded = svc.GetAllReservations().First(r => r.Code == res.Code);
+        Assert(reloaded.Status == ReservationStatus.Completed, "Durum Completed olmalı");
+        Assert(svc.GetAvailableVehicles(3, luks.Id, luksModel.Id, pick, pick.AddDays(2)).Count == 1,
+            "Tamamlanan kiralama sonrası araç tekrar müsait olmalı");
+
+        AssertThrows<ConflictException>(() => svc.CancelReservation(res.Code, adminOverride: true));
+    });
+
+    Console.WriteLine($"\nTüm C# testleri başarıyla geçti ({passed}/7)!");
 }
 finally
 {

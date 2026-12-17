@@ -96,6 +96,11 @@ public static class LocalizationManager
         ["kpi.revenue"] = new[] { "Aktif Ciro", "Active Revenue", "Aktiver Umsatz" },
         ["dash.grp_cat"] = new[] { "Araç Sınıfı Bazlı Filo ve Ciro Özeti", "Fleet && Revenue Summary by Category", "Flotten- && Umsatzübersicht" },
         ["dash.grp_recent"] = new[] { "Son Rezervasyon Hareketleri", "Recent Reservations", "Aktuelle Buchungen" },
+        ["dash.grp_chart"] = new[] { "Araç Sınıfı Bazlı Görsel Analiz", "Category Visual Analytics", "Kategorie-Grafikanalyse" },
+        ["dash.chart_mode_fleet"] = new[] { "Grafik: Filo (Araç)", "Chart: Fleet (Cars)", "Diagramm: Flotte" },
+        ["dash.chart_mode_rev"] = new[] { "Grafik: Ciro (₺)", "Chart: Revenue (₺)", "Diagramm: Umsatz (₺)" },
+        ["dash.chart_series_fleet"] = new[] { "Aktif Araç", "Active Vehicles", "Aktive Fahrzeuge" },
+        ["dash.chart_series_rev"] = new[] { "Ciro (₺)", "Revenue (₺)", "Umsatz (₺)" },
 
         // Rezervasyon Sekmesi
         ["res.grp_form"] = new[] { "Yeni Kiralama / Rezervasyon Oluştur", "Create New Rental / Reservation", "Neue Buchung erstellen" },
@@ -124,7 +129,21 @@ public static class LocalizationManager
         ["res.quote_none"] = new[] { "Toplam Tutar: –", "Total Amount: –", "Gesamtbetrag: –" },
         ["res.quote_fmt"] = new[] { "{0} Gün · Günlük: {1:N0} ₺ · Toplam: {2:N0} ₺{3}", "{0} Days · Daily: {1:N0} ₺ · Total: {2:N0} ₺{3}", "{0} Tage · Tagessatz: {1:N0} ₺ · Gesamt: {2:N0} ₺{3}" },
         ["res.btn_create"] = new[] { "Rezervasyonu Onayla ve Kaydet", "Confirm && Save Booking", "Buchung bestätigen" },
+        ["res.btn_complete"] = new[] { "Teslim Al / Tamamla", "Complete Return", "Rückgabe abschließen" },
         ["res.btn_cancel"] = new[] { "Seçili Rezervasyonu İptal Et", "Cancel Selected Booking", "Buchung stornieren" },
+        ["res.comp_title"] = new[] { "Aracı Teslim Al ve Kiralamayı Tamamla", "Complete Vehicle Return", "Fahrzeugrückgabe abschließen" },
+        ["res.comp_info"] = new[] { "Rezervasyon: {0} · {1} ({2})\nMevcut Tutar: {3:N0} ₺ · Günlük Tarife: {4:N0} ₺", "Booking: {0} · {1} ({2})\nCurrent Total: {3:N0} ₺ · Daily Rate: {4:N0} ₺", "Buchung: {0} · {1} ({2})\nAktueller Betrag: {3:N0} ₺ · Tagessatz: {4:N0} ₺" },
+        ["res.comp_late_lbl"] = new[] { "Geç Teslim Günü (0 = zamanında, ceza: 1.5x günlük)", "Late Return Days (0 = on time, penalty: 1.5x daily)", "Verspätete Tage (0 = pünktlich, Strafe: 1,5x Tag)" },
+        ["res.comp_preview"] = new[] { "Gecikme Cezası: +{0:N0} ₺   |   Son Toplam: {1:N0} ₺", "Late Penalty: +{0:N0} ₺   |   Final Total: {1:N0} ₺", "Verzugsgebühr: +{0:N0} ₺   |   Endbetrag: {1:N0} ₺" },
+        ["res.comp_ok"] = new[] { "Teslim Al ve Tamamla", "Confirm Return", "Rückgabe bestätigen" },
+        ["res.comp_cancel"] = new[] { "Vazgeç", "Cancel", "Abbrechen" },
+        ["res.comp_done_title"] = new[] { "Kiralama Tamamlandı · Makbuz", "Rental Completed · Receipt", "Miete abgeschlossen · Beleg" },
+        ["res.comp_done_msg"] = new[]
+        {
+            "Araç başarıyla teslim alındı ve tekrar müsait durumuna geçti!\n\nKod: {0}\nPlaka: {1} · Müşteri: {2}\nKiralama Tutarı: {3:N0} ₺\nGecikme Cezası ({4} gün): +{5:N0} ₺\nAra Toplam (KDV Hariç): {6:N0} ₺\nKDV (%20): {7:N0} ₺\nGENEL TOPLAM: {8:N0} ₺",
+            "Vehicle returned and marked available again!\n\nCode: {0}\nPlate: {1} · Customer: {2}\nRental Total: {3:N0} ₺\nLate Penalty ({4} days): +{5:N0} ₺\nSubtotal (Excl. VAT): {6:N0} ₺\nVAT (20%): {7:N0} ₺\nGRAND TOTAL: {8:N0} ₺",
+            "Fahrzeug zurückgenommen und wieder verfügbar!\n\nCode: {0}\nKennzeichen: {1} · Kunde: {2}\nMietbetrag: {3:N0} ₺\nVerzugsgebühr ({4} Tage): +{5:N0} ₺\nNettobetrag: {6:N0} ₺\nMwSt. (20 %): {7:N0} ₺\nGESAMTSUMME: {8:N0} ₺"
+        },
         ["res.btn_contract"] = new[] { "Sözleşme Özeti Göster", "Contract Summary", "Vertragsübersicht" },
         ["res.btn_print"] = new[] { "Baskı Önizleme", "Print Preview", "Druckvorschau" },
         ["res.btn_export"] = new[] { "Excel / PDF Aktar", "Export Excel / PDF", "Excel / PDF Export" },
