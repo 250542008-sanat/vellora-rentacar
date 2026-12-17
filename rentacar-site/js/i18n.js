@@ -284,6 +284,9 @@ window.VelloraI18n = (function () {
         'Ödeme ve kapıda POS var mı?',
         'Ehliyet ve yaş sınırı nedir?',
         'Elektrikli araç şarj ve menzil?',
+        'Hafta sonu & uzun dönem indirimi?',
+        'Hangi şubeler ve adrese teslimat var?',
+        'Bebek koltuğu ve ek hizmetler neler?',
         'Elazığ ve Harput rotası için öneri?',
         'İptal ve kasko koşulları neler?'
       ],
@@ -435,6 +438,10 @@ window.VelloraI18n = (function () {
         'How does payment / POS work?',
         'Age & license requirements?',
         'EV range & charging guide?',
+        'Weekend & 7+ day discounts?',
+        'Pickup hubs & doorstep delivery?',
+        'Child seat, Wi-Fi & accessories?',
+        'Elazığ & Harput route tips?',
         'Free cancellation & insurance?'
       ],
       faqs: [
@@ -585,6 +592,10 @@ window.VelloraI18n = (function () {
         'Zahlung online oder per POS?',
         'Mindestalter & Führerschein?',
         'Reichweite & Laden bei Elektroautos?',
+        'Wochenend- & Langzeitrabatt?',
+        'Abholstationen & Hauszustellung?',
+        'Kindersitz, WLAN & Zubehör?',
+        'Routentipps für Elazığ & Harput?',
         'Kostenlose Stornierung & Vollkasko?'
       ],
       faqs: [

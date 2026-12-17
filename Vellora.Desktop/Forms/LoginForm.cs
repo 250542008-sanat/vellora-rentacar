@@ -176,7 +176,12 @@ public sealed class LoginForm : XtraForm
     private void ApplyLanguage()
     {
         _syncingLang = true;
-        _cmbLang.SelectedItem = LocalizationManager.ToCode(LocalizationManager.Current).ToUpperInvariant();
+        _cmbLang.SelectedIndex = LocalizationManager.Current switch
+        {
+            AppLanguage.En => 1,
+            AppLanguage.De => 2,
+            _ => 0
+        };
         _syncingLang = false;
 
         Text = LocalizationManager.T("login.form_title");

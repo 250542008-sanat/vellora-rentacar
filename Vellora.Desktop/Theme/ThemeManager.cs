@@ -209,8 +209,8 @@ public static class ThemeManager
                 if (ctrl is SplitContainer sc)
                 {
                     sc.BackColor = Current.Bg;
-                    sc.Panel1.BackColor = Color.Transparent;
-                    sc.Panel2.BackColor = Color.Transparent;
+                    sc.Panel1.BackColor = Current.Bg;
+                    sc.Panel2.BackColor = Current.Bg;
                 }
                 else if (ctrl is TableLayoutPanel or FlowLayoutPanel or Panel)
                 {

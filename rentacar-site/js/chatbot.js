@@ -252,22 +252,36 @@
       var days = Math.min(60, Math.max(1, parseInt(dayMatch[1], 10)));
       var base = days * matchedCat.daily_price;
       var isWknd = has('hafta sonu', 'cumartesi', 'pazar', 'weekend', 'saturday', 'sunday', 'wochenend', 'samstag', 'sonntag');
-      var disc = isWknd ? Math.round(base * 0.15) : 0;
+      var isLong = !isWknd && days >= 7;
+      var disc = isWknd ? Math.round(base * 0.15) : (isLong ? Math.round(base * 0.10) : 0);
       var finalTotal = base - disc;
+      var wkndAlt = tl(base - Math.round(base * 0.15));
       var cLabel = I ? I.catName(matchedCat) : matchedCat.name;
       if (lang === 'en') {
+        var enNote = isWknd
+          ? ' (including 15% weekend discount of −' + tl(disc) + ')'
+          : (isLong
+            ? ' (including 10% 7+ day discount of −' + tl(disc) + '; or ' + wkndAlt + ' if picked up on Sat/Sun with 15% off)'
+            : ' (or ' + wkndAlt + ' if picked up on Sat/Sun with 15% off)');
         return days + '-day rental for ' + cLabel + ' (' + tl(matchedCat.daily_price) + '/day) totals ' + tl(finalTotal) +
-          (isWknd ? ' (including 15% weekend discount of −' + tl(disc) + ')' : ' (or ' + tl(base - Math.round(base * 0.15)) + ' if picked up on Sat/Sun with 15% off)') +
-          ', including standard insurance & 24/7 roadside assistance. [[SEC:' + matchedCat.name + ']]';
+          enNote + ', including standard insurance & 24/7 roadside assistance. [[SEC:' + matchedCat.name + ']]';
       }
       if (lang === 'de') {
+        var deNote = isWknd
+          ? ' (inkl. 15 % Wochenendrabatt)'
+          : (isLong
+            ? ' (inkl. 10 % Langzeitrabatt von −' + tl(disc) + '; bzw. ' + wkndAlt + ' bei Abholung am Sa/So)'
+            : ' (bzw. ' + wkndAlt + ' bei Abholung am Sa/So mit 15 % Rabatt)');
         return 'Für ' + days + ' Tage in der Klasse ' + cLabel + ' (' + tl(matchedCat.daily_price) + '/Tag) beträgt der Gesamtpreis ' + tl(finalTotal) +
-          (isWknd ? ' (inkl. 15 % Wochenendrabatt)' : ' (bzw. ' + tl(base - Math.round(base * 0.15)) + ' bei Abholung am Sa/So mit 15 % Rabatt)') +
-          ' inklusive Vollkasko und 24/7-Pannenhilfe. [[SEC:' + matchedCat.name + ']]';
+          deNote + ' inklusive Vollkasko und 24/7-Pannenhilfe. [[SEC:' + matchedCat.name + ']]';
       }
+      var trNote = isWknd
+        ? ' (%15 hafta sonu indirimi olan −' + tl(disc) + ' düşülmüş hali)'
+        : (isLong
+          ? ' (%10 uzun dönem indirimi olan −' + tl(disc) + ' düşülmüş hali; Cumartesi/Pazar alış seçerseniz %15 indirimle ' + wkndAlt + ')'
+          : ' (Cumartesi/Pazar alış seçerseniz %15 indirimle ' + wkndAlt + ')');
       return cLabel + ' sınıfında (' + tl(matchedCat.daily_price) + '/gün) ' + days + ' günlük kiralama toplamı ' + tl(finalTotal) +
-        (isWknd ? ' (%15 hafta sonu indirimi olan −' + tl(disc) + ' düşülmüş hali)' : ' (Cumartesi/Pazar alış seçerseniz %15 indirimle ' + tl(base - Math.round(base * 0.15)) + ')') +
-        ' tutar. Standart kasko ve 7/24 yol yardımı fiyata dahildir. [[SEC:' + matchedCat.name + ']]';
+        trNote + ' tutar. Standart kasko ve 7/24 yol yardımı fiyata dahildir. [[SEC:' + matchedCat.name + ']]';
     }
 
     /* ---------- İNGİLİZCE (EN) KAPSAMLI YANITLAR ---------- */
@@ -292,7 +306,8 @@
       if (has('cheap', 'economy', 'budget', 'civic', 'clio')) return 'Our most affordable class is Economy Hatchback (Honda Civic & Renault Clio) at ' + catPrice('ekonomik', 650) + '/day. [[SEC:Ekonomik Hatchback]]';
       if (has('luxury', 'convertible', 'cabrio', 'aston', 'z4')) return 'For special occasions, our Luxury Convertible class (Aston Martin DBS Volante & BMW Z4) is ' + catPrice('luks', 3200) + '/day. [[SEC:Lüks Cabrio]]';
       if (has('cancel', 'refund', 'change', 'code', 'lookup')) return 'Free cancellation is available up to 24 hours before pickup (10:00 AM). Click the top-right account icon and enter your VL-XXXXXX code and phone number.';
-      if (has('weekend', 'discount', '15%', 'deal', 'offer', 'extra driver')) return 'Saturday and Sunday pickups automatically receive 15% off, and first-time customers get a free additional driver (0 ₺)!';
+      if (has('extra', 'accessory', 'accessories', 'bike', 'roof', 'box', 'child seat', 'wifi', 'cooler', 'hgs')) return 'Optional extras & gear: Child Seat (80 ₺/day), 12V Cooler (85 ₺/day), 5G Wi-Fi & Charger (95 ₺/day), Extra Driver (120 ₺/day, 0 ₺ on 1st booking), Bike Carrier (180 ₺/day), Ski & Chains (190 ₺/day), 420L Roof Box (220 ₺/day), Full Coverage (250 ₺/day), Pet Kit (110 ₺ once), and Doorstep Delivery (300 ₺ once).';
+      if (has('weekend', 'discount', '15%', '10%', 'deal', 'offer', 'campaign', 'extra driver', 'long')) return 'Active campaigns: Saturday/Sunday pickups get 15% off automatically, weekday rentals of 7+ days get 10% off, and first-time customers receive a free additional driver (0 ₺)!';
       if (has('price', 'cost', 'rate', 'how much')) return 'Daily rates: ' + getCats().map(function (c) { return (I ? I.catName(c) : c.name) + ' ' + tl(c.daily_price); }).join(', ') + '. Ask e.g. "3 days SUV" for an instant total!';
       return 'We offer 7 vehicle classes from ' + catPrice('ekonomik', 650) + '/day across ' + ((V && V.locations && V.locations.length) || 9) + ' hubs (' + liveLocList() + '). Ask me about multi-day quotes, payment/POS, age/license rules, EV charging, or vehicle advice!';
     }
@@ -302,17 +317,22 @@
       if (has('hallo', 'guten tag', 'hi ', 'moin')) return 'Hallo und herzlich willkommen bei Vellora! Fragen Sie mich gern nach Mehrtagestarifen, Zahlungsarten (Online / POS), Mindestalter, Elektro-Reichweite, Zubehör oder Abholstationen.';
       if (has('zahl', 'kreditkarte', 'pos', 'bar', 'kaution', '3d secure')) return 'Sie können bequem online per Kredit-/Debitkarte (256-Bit-SSL & 3D Secure) oder bei Fahrzeugübergabe per POS-Terminal mit Kreditkarte bezahlen. Barzahlung ist nicht möglich.';
       if (has('alter', 'führerschein', 'fuhrerschein', 'ausweis', 'reisepass', 'bedingung')) return 'Das Mindestalter beträgt 21 Jahre bei mindestens 2 Jahren Führerscheinbesitz. Bei Abholung benötigen Sie Ausweis/Reisepass, Führerschein und eine Kreditkarte auf den Fahrernamen.';
-      if (has('laden', 'reichweite', 'batterie', 'akku')) return 'Unsere Elektro-Modelle Togg T10X V2 (~523 km WLTP) und Audi e-tron GT (~488 km) werden inklusive Schnellladekabel-Set geliefert und laden am DC-Schnelllader in ca. 25 Min. auf 80 %. [[SEC:Elektro GT]]';
+      if (has('laden', 'reichweite', 'batterie', 'akku')) return 'Unsere Elektro-Modelle Togg T10X V2 (~523 km WLTP) und Audi e-tron GT (~488 km) werden inklusive Schnellladekabel-Set geliefert und laden am DC-Schnelllader in ca. 25 Min. auf 80 %. [[SEC:Elektrikli GT]]';
       if (has('haustier', 'hund', 'katze', 'tier')) return 'Haustiere sind willkommen! Buchen Sie einfach unser wasserfestes Haustier-Schutzpaket (110 ₺ einmalig) im Bereich Extras hinzu.';
       if (has('winter', 'schnee', 'ski', 'kette', 'berg')) return 'Für Winter- und Skireisen empfehlen wir unsere Premium-SUVs zusammen mit dem Skiträger- & Schneeketten-Set (190 ₺/Tag). [[SEC:Premium SUV]]';
       if (has('zustell', 'liefer', 'hotel', 'adresse', 'haus')) return 'Mit unserer VIP-Zustellung (300 ₺ einmalig) bringen wir Ihr Fahrzeug am Abholtag um 10:00 Uhr direkt zu Ihrem Hotel, nach Hause oder zum Campus.';
       if (has('kasko', 'versicherung', 'unfall', 'panne', 'glas', 'reifen')) return 'Basiskasko und 24/7-Pannenhilfe (0850 000 00 00) sind immer inklusive. Für Glas-, Scheinwerfer- und Reifenschutz ohne Selbstbeteiligung wählen Sie Vollkasko (+250 ₺/Tag).';
       if (has('station', 'flughafen', 'wo ', 'standort', 'elazig', 'elazığ', 'harput')) return 'Unsere Stationen: ' + liveLocList() + '. Routentipps finden Sie auch in unserem neuen Bereich „Blog & Reiseführer“!';
+      if (has('blog', 'route', 'reiseführer')) return 'In unserem Bereich „Blog & Reiseführer“ finden Sie Tourentipps für Elazığ, Harput und den Hazarsee sowie Tipps zu Elektroautos und Winterfahrten!';
+      if (has('zubehör', 'zubehor', 'extra', 'kindersitz', 'fahrrad', 'dachbox', 'wlan', 'kühlbox', 'wifi')) return 'Extras & Zubehör: Kindersitz (80 ₺/Tag), Kühlbox (85 ₺/Tag), 5G-WLAN (95 ₺/Tag), Zusatzfahrer (120 ₺/Tag, 1. Buchung gratis), Fahrradträger (180 ₺/Tag), Ski & Ketten (190 ₺/Tag), 420L-Dachbox (220 ₺/Tag), Vollkasko (250 ₺/Tag) und Haustier-Kit (110 ₺).';
       if (has('6', '7', '8', 'person', 'van', 'multivan')) return 'Für 6–8 Personen empfehlen wir unseren Familien & VIP Van (Mercedes V-Klasse & VW Multivan) für ' + catPrice('minivan', 1600) + '/Tag. [[SEC:Aile & Minivan]]';
       if (has('elektro', 'hybrid', 'togg')) return 'Wir bieten Hybrid Komfort (' + catPrice('hibrit', 900) + '/Tag) sowie Elektro GT (' + catPrice('elektrikli', 1750) + '/Tag: Audi e-tron GT & Togg T10X V2). [[SEC:Elektrikli GT]]';
       if (has('suv', 'velar', 'volvo', 'familie')) return 'Unsere Premium-SUVs (Range Rover Velar & Volvo XC60 D4) bieten 5 Sitze und 4 Koffer ab ' + catPrice('suv', 1450) + '/Tag. [[SEC:Premium SUV]]';
+      if (has('sedan', 'limousine', 'business', 'passat', 'superb', 'mercedes')) return 'Unsere Prestige Limousine (Mercedes S 400d, VW Passat, Škoda Superb) kostet ' + catPrice('sedan', 1100) + '/Tag mit Automatik. [[SEC:Prestige Sedan]]';
+      if (has('günstig', 'gunstig', 'economy', 'kompakt', 'civic', 'clio')) return 'Unsere günstigste Klasse ist Economy Kompakt (Honda Civic & Renault Clio) ab ' + catPrice('ekonomik', 650) + '/Tag. [[SEC:Ekonomik Hatchback]]';
+      if (has('luxus', 'cabrio', 'aston', 'z4')) return 'Für besondere Anlässe bieten wir Luxus Cabrio (Aston Martin DBS Volante & BMW Z4) ab ' + catPrice('luks', 3200) + '/Tag. [[SEC:Lüks Cabrio]]';
       if (has('storn', 'kündig', 'code')) return 'Bis 24 Stunden vor Abholung (10:00 Uhr) stornieren Sie kostenlos über das Kontosymbol oben rechts mit Buchungscode (VL-XXXXXX) und Telefonnummer.';
-      if (has('wochenend', '15', 'rabatt', 'zusatzfahrer')) return 'Bei Abholung am Samstag oder Sonntag erhalten Sie automatisch 15 % Wochenendrabatt sowie einen kostenlosen Zusatzfahrer bei Erstbuchung!';
+      if (has('wochenend', '15', '10', 'rabatt', 'aktion', 'zusatzfahrer', 'langzeit')) return 'Aktive Aktionen: 15 % Wochenendrabatt bei Abholung Sa/So, 10 % Langzeitrabatt ab 7 Tagen Werktagsmiete und kostenloser Zusatzfahrer bei Ihrer ersten Buchung!';
       if (has('preis', 'kosten', 'tarif')) return 'Unsere Tagestarife: ' + getCats().map(function (c) { return (I ? I.catName(c) : c.name) + ' ' + tl(c.daily_price); }).join(', ') + '.';
       return 'Wir bieten 7 Fahrzeugklassen ab ' + catPrice('ekonomik', 650) + '/Tag an ' + ((V && V.locations && V.locations.length) || 9) + ' Stationen inkl. Vollkasko und 24/7-Pannenhilfe. Fragen Sie nach Mehrtagestarifen, Zahlung, Führerscheinregeln oder Elektroautos!';
     }
@@ -414,8 +434,8 @@
     if (has('fiyat', 'ücret', 'ucret', 'kaç', 'ne kadar', 'tl', 'liste')) {
       return 'Günlük kiralama fiyatlarımız: ' + getCats().map(function (c) { return c.name + ' ' + tl(c.daily_price); }).join(', ') + '. İpucu: "3 günlük SUV ne kadar?" yazarak çok günlü net tutarı hesaplatabilirsiniz!';
     }
-    if (has('indirim', 'kampanya', 'hafta sonu', 'fırsat', 'firsat')) {
-      return 'Cumartesi veya Pazar başlayan kiralamalarda kupon kodsuz otomatik %15 indirim uygulanır. Ayrıca ilk kez kiralama yapan müşterilerimize ek sürücü (normalde 120 ₺/gün) tamamen ücretsizdir!';
+    if (has('indirim', 'kampanya', 'hafta sonu', 'fırsat', 'firsat', 'uzun dönem')) {
+      return 'Aktif kampanyalarımız: Cumartesi veya Pazar başlayan kiralamalarda %15 hafta sonu indirimi, hafta içi 7+ günlük kiralamalarda %10 uzun dönem indirimi ve ilk kiralamanızda ek sürücü (120 ₺/gün) tamamen ücretsiz!';
     }
     if (has('iptal', 'iade', 'sorgu', 'kod', 'değişik', 'degisik')) {
       return 'Alış saatinden (10:00) en az 24 saat öncesine kadar iptal tamamen ücretsizdir. Üst menüdeki kullanıcı simgesine tıklayıp rezervasyon kodunuz (VL-XXXXXX) ve telefon numaranızla sorgulama veya iptal yapabilirsiniz.';

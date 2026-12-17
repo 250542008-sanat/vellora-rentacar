@@ -31,6 +31,9 @@ public sealed class MainForm : XtraForm
     // Çoklu dil ve tema kayıt listeleri
     private readonly List<(Control Ctrl, string Key)> _localizedTexts = new();
     private readonly List<GridView> _localizedViews = new();
+    private IReadOnlyList<Category> _cachedCategories = Array.Empty<Category>();
+    private IReadOnlyList<CarModel> _cachedModels = Array.Empty<CarModel>();
+    private bool _aiHasUserMessages;
 
     // Üst başlık kontrolleri
     private LabelControl _lblHeaderMeta = null!;
@@ -196,7 +199,12 @@ public sealed class MainForm : XtraForm
     private void ApplyLanguage()
     {
         _syncingLang = true;
-        _cmbLang.SelectedItem = LocalizationManager.ToCode(LocalizationManager.Current).ToUpperInvariant();
+        _cmbLang.SelectedIndex = LocalizationManager.Current switch
+        {
+            AppLanguage.En => 1,
+            AppLanguage.De => 2,
+            _ => 0
+        };
         _syncingLang = false;
 
         Text = $"{LocalizationManager.T("app.title")} ({_adminUser})";
@@ -229,6 +237,9 @@ public sealed class MainForm : XtraForm
         _picModel.Properties.NullText = LocalizationManager.T("veh.photo_empty");
         _aiPrompt.Properties.NullValuePrompt = LocalizationManager.T("ai.prompt_null");
         _msgDetailBox.Properties.NullValuePrompt = LocalizationManager.T("ai.msg_null");
+
+        if (!_aiHasUserMessages)
+            _aiHistory.Text = $"[Vella · {_ai.ProviderName}]\r\n{LocalizationManager.T("ai.welcome")}\r\n";
 
         int statusIdx = _vehStatus.SelectedIndex;
         _vehStatus.Properties.Items.Clear();
@@ -289,6 +300,16 @@ public sealed class MainForm : XtraForm
         }
     }
 
+    private static void ConfigureLookUp(LookUpEdit edit, string displayMember, string valueMember)
+    {
+        edit.Properties.DisplayMember = displayMember;
+        edit.Properties.ValueMember = valueMember;
+        edit.Properties.ShowHeader = false;
+        edit.Properties.ShowFooter = false;
+        edit.Properties.Columns.Clear();
+        edit.Properties.Columns.Add(new LookUpColumnInfo(displayMember));
+    }
+
     private PanelControl BuildHeaderBar()
     {
         var bar = new PanelControl
@@ -309,7 +330,7 @@ public sealed class MainForm : XtraForm
             Tag = "text:accent"
         }, "header.brand");
         lblTitle.Appearance.ForeColor = UiFactory.AccentTeal;
-        lblTitle.Appearance.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
+        lblTitle.Appearance.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
         lblTitle.Appearance.Options.UseForeColor = true;
         lblTitle.Appearance.Options.UseFont = true;
 
@@ -322,7 +343,7 @@ public sealed class MainForm : XtraForm
             AutoSizeMode = AutoSizeMode.GrowAndShrink
         };
 
-        var btnRefresh = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 155), "header.refresh");
+        var btnRefresh = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 165), "header.refresh");
         btnRefresh.Click += (_, _) => RefreshAllData();
 
         _btnThemeToggle = UiFactory.CreateButton(string.Empty, null, 112);
@@ -455,16 +476,13 @@ public sealed class MainForm : XtraForm
         _resEmail = new TextEdit { Width = 345 };
 
         _resLocation = new LookUpEdit { Width = 345 };
-        _resLocation.Properties.DisplayMember = "Name";
-        _resLocation.Properties.ValueMember = "Id";
+        ConfigureLookUp(_resLocation, "Name", "Id");
 
         _resCategory = new LookUpEdit { Width = 345 };
-        _resCategory.Properties.DisplayMember = "DisplaySummary";
-        _resCategory.Properties.ValueMember = "Id";
+        ConfigureLookUp(_resCategory, "DisplaySummary", "Id");
 
         _resModel = new LookUpEdit { Width = 345 };
-        _resModel.Properties.DisplayMember = "DisplaySummary";
-        _resModel.Properties.ValueMember = "Id";
+        ConfigureLookUp(_resModel, "DisplaySummary", "Id");
 
         _picResPreview = UiFactory.CreateVehiclePictureBox(345, 130);
         _lblResPhotoCaption = UiFactory.CreateFieldLabel(string.Empty);
@@ -541,7 +559,7 @@ public sealed class MainForm : XtraForm
 
         var actionBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
 
-        var btnCancelRes = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 205), "res.btn_cancel");
+        var btnCancelRes = Reg(UiFactory.CreateButton(string.Empty, UiFactory.DangerRed, 215), "res.btn_cancel");
         btnCancelRes.Click += OnCancelReservationClick;
 
         var btnContract = Reg(UiFactory.CreateButton(string.Empty, UiFactory.AccentTeal, 180), "res.btn_contract");
@@ -585,21 +603,19 @@ public sealed class MainForm : XtraForm
         _lblVehPhotoCaption.Width = 320;
 
         _vehModel = new LookUpEdit { Width = 320 };
-        _vehModel.Properties.DisplayMember = "DisplaySummary";
-        _vehModel.Properties.ValueMember = "Id";
+        ConfigureLookUp(_vehModel, "DisplaySummary", "Id");
         _vehModel.EditValueChanged += (_, _) =>
         {
             if (_syncingVehicleSelection) return;
             if (_vehModel.EditValue is int mid)
             {
-                var model = _service.Models.GetAll().FirstOrDefault(m => m.Id == mid);
+                var model = _cachedModels.FirstOrDefault(m => m.Id == mid);
                 if (model is not null) UpdateVehiclePhotoPreview(model.Image, model.DisplaySummary);
             }
         };
 
         _vehLocation = new LookUpEdit { Width = 320 };
-        _vehLocation.Properties.DisplayMember = "Name";
-        _vehLocation.Properties.ValueMember = "Id";
+        ConfigureLookUp(_vehLocation, "Name", "Id");
 
         _vehPlate = new TextEdit { Width = 320 };
         _vehPlate.Properties.NullValuePrompt = "23 VLR 250";
@@ -664,7 +680,7 @@ public sealed class MainForm : XtraForm
         };
 
         var vBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
-        var btnExportVeh = Reg(UiFactory.CreateButton(string.Empty, null, 240), "veh.btn_export");
+        var btnExportVeh = Reg(UiFactory.CreateButton(string.Empty, null, 250), "veh.btn_export");
         btnExportVeh.Click += (_, _) => UiFactory.ExportGridToExcel(_gridVehicles, "Vellora_Filo.xlsx");
         vBar.Controls.Add(btnExportVeh);
 
@@ -730,8 +746,7 @@ public sealed class MainForm : XtraForm
         _picModel = UiFactory.CreateVehiclePictureBox(315, 128);
 
         _modCategory = new LookUpEdit { Width = 315 };
-        _modCategory.Properties.DisplayMember = "Name";
-        _modCategory.Properties.ValueMember = "Id";
+        ConfigureLookUp(_modCategory, "Name", "Id");
         _modName = new TextEdit { Width = 315 };
         _modColor = new TextEdit { Width = 315 };
 
@@ -855,16 +870,26 @@ public sealed class MainForm : XtraForm
         // Sol Panel: Yönetici Vella Yapay Zeka Danışmanı
         var grpAdminAi = Reg(new GroupControl { Dock = DockStyle.Fill }, "ai.grp_admin");
         var leftRoot = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8), ColumnCount = 1, RowCount = 3 };
-        leftRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        leftRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 152f));
         leftRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
         leftRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
 
-        var chips = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
-        foreach (var key in new[] { "ai.chip_1", "ai.chip_2", "ai.chip_3", "ai.chip_4" })
+        var chips = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            WrapContents = true
+        };
+        foreach (var key in new[]
+        {
+            "ai.chip_1", "ai.chip_2", "ai.chip_3", "ai.chip_4", "ai.chip_5",
+            "ai.chip_6", "ai.chip_7", "ai.chip_8", "ai.chip_9", "ai.chip_10"
+        })
         {
             var chip = Reg(UiFactory.CreateButton(string.Empty, null, 235), key);
+            chip.Height = 30;
             var capturedKey = key;
-            chip.Click += async (_, _) => await AskAiAsync(LocalizationManager.T(capturedKey));
+            chip.Click += async (_, _) => await AskAiAsync(LocalizationManager.T(capturedKey).Replace("&&", "&"));
             chips.Controls.Add(chip);
         }
 
@@ -956,7 +981,7 @@ public sealed class MainForm : XtraForm
     {
         if (_resModel.EditValue is int mid && mid > 0)
         {
-            var model = _service.Models.GetAll().FirstOrDefault(m => m.Id == mid);
+            var model = _cachedModels.FirstOrDefault(m => m.Id == mid);
             if (model is not null)
             {
                 _picResPreview.Image = VehicleImageCache.GetImage(model.Image);
@@ -967,7 +992,7 @@ public sealed class MainForm : XtraForm
 
         if (_resCategory.EditValue is int cid && cid > 0)
         {
-            var cat = _service.Categories.GetAll().FirstOrDefault(c => c.Id == cid);
+            var cat = _cachedCategories.FirstOrDefault(c => c.Id == cid);
             if (cat is not null)
             {
                 _picResPreview.Image = VehicleImageCache.GetImage(cat.Image);
@@ -985,7 +1010,7 @@ public sealed class MainForm : XtraForm
         using var ofd = new OpenFileDialog
         {
             Title = LocalizationManager.T("cat.mod_browse_title"),
-            Filter = "Görseller (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+            Filter = LocalizationManager.T("cat.mod_browse_filter")
         };
         if (ofd.ShowDialog() != DialogResult.OK) return;
 
@@ -1011,21 +1036,21 @@ public sealed class MainForm : XtraForm
             _gridReservations.DataSource = reservations;
 
             var locations = _service.Locations.GetAll();
-            var categories = _service.Categories.GetAll();
-            var models = _service.Models.GetAll();
+            _cachedCategories = _service.Categories.GetAll();
+            _cachedModels = _service.Models.GetAll();
             var vehicles = _service.Vehicles.GetAll();
             var customers = _service.Customers.GetAll();
             var messages = _service.Messages.GetAll();
 
             _resLocation.Properties.DataSource = locations;
             _vehLocation.Properties.DataSource = locations;
-            _resCategory.Properties.DataSource = categories;
-            _modCategory.Properties.DataSource = categories;
-            _vehModel.Properties.DataSource = models;
+            _resCategory.Properties.DataSource = _cachedCategories;
+            _modCategory.Properties.DataSource = _cachedCategories;
+            _vehModel.Properties.DataSource = _cachedModels;
 
             _gridVehicles.DataSource = vehicles;
-            _gridCategories.DataSource = categories;
-            _gridModels.DataSource = models;
+            _gridCategories.DataSource = _cachedCategories;
+            _gridModels.DataSource = _cachedModels;
             _gridCustomers.DataSource = customers;
             _gridMessages.DataSource = messages;
             if (messages.Count > 0 && string.IsNullOrEmpty(_msgDetailBox.Text))
@@ -1042,8 +1067,8 @@ public sealed class MainForm : XtraForm
 
             if (_selectedVehicleId is null && vehicles.Count > 0 && _picVehicle.Image is null)
                 UpdateVehiclePhotoPreview(vehicles[0].Image, vehicles[0].DisplaySummary);
-            if (_selectedModelId is null && models.Count > 0 && _picModel.Image is null)
-                _picModel.Image = VehicleImageCache.GetImage(models[0].Image);
+            if (_selectedModelId is null && _cachedModels.Count > 0 && _picModel.Image is null)
+                _picModel.Image = VehicleImageCache.GetImage(_cachedModels[0].Image);
         });
     }
 
@@ -1108,7 +1133,7 @@ public sealed class MainForm : XtraForm
     {
         if (_resCategory.EditValue is int catId && catId > 0)
         {
-            _resModel.Properties.DataSource = _service.Models.GetAll().Where(m => m.CategoryId == catId).ToList();
+            _resModel.Properties.DataSource = _cachedModels.Where(m => m.CategoryId == catId).ToList();
         }
         else
         {
@@ -1214,19 +1239,19 @@ public sealed class MainForm : XtraForm
         if (_viewReservations.GetFocusedRow() is not Reservation r) return;
         var contract = $"""
             ═══════════════════════════════════════════════
-                  VELLORA RENT A CAR · KİRALAMA SÖZLEŞMESİ
+                  {LocalizationManager.T("contract.header")}
             ═══════════════════════════════════════════════
-            Rezervasyon Kodu : {r.Code} ({r.StatusDisplay})
-            Müşteri          : {r.CustomerName} · {r.CustomerPhone}
-            Araç & Plaka     : {r.Plate} · {r.CategoryName} · {r.ModelName} ({r.Color})
-            Teslim Şubesi    : {r.LocationName}
-            Alış – İade      : {r.PickupDate:dd.MM.yyyy} 10:00  →  {r.DropoffDate:dd.MM.yyyy} ({r.Days} gün)
-            Ek Hizmetler     : {(string.IsNullOrEmpty(r.ExtrasSummary) ? "Yok" : r.ExtrasSummary)}
-            İndirim Tutarı   : -{r.Discount:N0} ₺
-            GENEL TOPLAM     : {r.Total:N0} ₺
+            {LocalizationManager.T("contract.code"),-17} : {r.Code} ({r.StatusDisplay})
+            {LocalizationManager.T("contract.customer"),-17} : {r.CustomerName} · {r.CustomerPhone}
+            {LocalizationManager.T("contract.vehicle"),-17} : {r.Plate} · {r.CategoryName} · {r.ModelName} ({r.Color})
+            {LocalizationManager.T("contract.location"),-17} : {r.LocationName}
+            {LocalizationManager.T("contract.dates"),-17} : {r.PickupDate:dd.MM.yyyy} 10:00  →  {r.DropoffDate:dd.MM.yyyy} ({r.Days} {LocalizationManager.T("contract.days_unit")})
+            {LocalizationManager.T("contract.extras"),-17} : {(string.IsNullOrEmpty(r.ExtrasSummary) ? LocalizationManager.T("contract.none") : r.ExtrasSummary)}
+            {LocalizationManager.T("contract.discount"),-17} : -{r.Discount:N0} ₺
+            {LocalizationManager.T("contract.total"),-17} : {r.Total:N0} ₺
             ═══════════════════════════════════════════════
             """;
-        XtraMessageBox.Show(contract, $"{r.Code}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        XtraMessageBox.Show(contract, r.Code, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void OnVehicleAddClick(object? sender, EventArgs e)
@@ -1397,6 +1422,7 @@ public sealed class MainForm : XtraForm
         var q = (prompt ?? string.Empty).Trim();
         if (q.Length == 0) return;
 
+        _aiHasUserMessages = true;
         _btnAskAi.Enabled = false;
         _aiPrompt.Text = string.Empty;
         _aiHistory.Text += $"\r\n[{LocalizationManager.T("ai.you")}]: {q}\r\n";
