@@ -7,6 +7,8 @@
 2. **`rentacar-site` (Node.js · SQLite · Gemini AI):**
    Müşterilerin çevrimiçi araç incelemesi, anlık müsaitlik/fiyat hesaplaması ve rezervasyon yapması için koyu temalı vitrin platformu.
 
+> **Proje Dokümantasyonu:** [Vellora Dönem Projesi Raporu (PDF)](docs/Vellora_Donem_Projesi_Raporu.pdf)
+
 ---
 
 ## Proje Yapısı (Katmanlı Mimari)
@@ -26,6 +28,7 @@
 │   ├── Forms/MainForm.cs        # 6 sekmeli DevExpress ana otomasyon formu (GridControl, LookUpEdit vb.)
 │   └── Theme/UiFactory.cs       # Koyu tema ve Excel/PDF dışa aktarma yardımcıları
 ├── Vellora.Tests/               # C# OOP, CRUD, çakışma ve fiyat motoru birim testleri
+├── docs/                        # YMH219 proje dokümantasyonu (PDF raporu)
 └── rentacar-site/               # Ortak SQLite veritabanını kullanan çevrimiçi müşteri web platformu
 ```
 
