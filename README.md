@@ -8,6 +8,7 @@
    Müşterilerin çevrimiçi araç incelemesi, anlık müsaitlik/fiyat hesaplaması ve rezervasyon yapması için koyu temalı vitrin platformu.
 
 > **Proje Dokümantasyonu:** [Vellora Dönem Projesi Raporu (PDF)](docs/Vellora_Donem_Projesi_Raporu.pdf)
+> **Windows Kurulum Dosyası:** [Vellora_Setup.exe (v1.0.0 İndir)](https://github.com/250542008-sanat/vellora-rentacar/releases/download/v1.0.0/Vellora_Setup.exe)
 
 ---
 
